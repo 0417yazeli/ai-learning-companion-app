@@ -121,7 +121,10 @@ describe('PlanTab AI路径规划', () => {
   });
 
   it('switches from AI路径规划 to 目标设定 and renders the locked target-setting copy', async () => {
-    const { getByRole, getByText, queryByText, toJSON } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
+    const shortGoalLabelAsset = require('../../../../assets/primary-tabs/plan-target-short-goal-label.png');
+    const longGoalLabelAsset = require('../../../../assets/primary-tabs/plan-target-long-goal-label.png');
+    const headerImageAsset = require('../../../../assets/primary-tabs/plan-target-header-image.png');
+    const { getByRole, getByText, getByTestId, queryByText, toJSON } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
 
     fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
     const targetSettingButton = await waitFor(() => getByRole('button', { name: '切换到目标设定内容' }));
@@ -129,17 +132,13 @@ describe('PlanTab AI路径规划', () => {
     fireEvent.press(targetSettingButton);
 
     await waitFor(() => {
-      expect(getByText('Hi，Jessica')).toBeTruthy();
-      expect(getByText('快来设定你的目标')).toBeTruthy();
-      expect(getByText('把它拆解成每月可执行的计划')).toBeTruthy();
+      expect(getByTestId('plan-target-header-image').props.source).toBe(headerImageAsset);
       expect(getByText('小汪根据你的选择为你定制了个性化目标')).toBeTruthy();
-      expect(getByText('短期目标')).toBeTruthy();
       expect(getByText('考试')).toBeTruthy();
-      expect(getByText('长期目标')).toBeTruthy();
       expect(getByText('英语四级')).toBeTruthy();
+      expect(getByTestId('plan-target-short-goal-label').props.source).toBe(shortGoalLabelAsset);
+      expect(getByTestId('plan-target-long-goal-label').props.source).toBe(longGoalLabelAsset);
       expect(getByText('修改当前目标')).toBeTruthy();
-      expect(getByText('换一换')).toBeTruthy();
-      expect(getByText('——王群')).toBeTruthy();
       expect(getByText('目标案例参考')).toBeTruthy();
       expect(getByText('期中考试英语作文')).toBeTruthy();
       expect(getByText('成果展示')).toBeTruthy();
@@ -222,8 +221,6 @@ describe('PlanTab AI路径规划', () => {
 
     await waitFor(() => {
       expect(getByText('修改当前目标')).toBeTruthy();
-      expect(getByText('失败只有一种，那就是半途而废。')).toBeTruthy();
-      expect(getByText('——王群')).toBeTruthy();
       expect(getByText('目标案例参考')).toBeTruthy();
       expect(getByText('成果展示')).toBeTruthy();
     });
@@ -262,76 +259,52 @@ describe('PlanTab AI路径规划', () => {
     });
   });
 
-  it('renders the stacked quote card with 王群 as the default top quote and hidden back-card copy', async () => {
-    const { getByRole, getByText, getByTestId, queryByText } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
-
-    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
-    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到目标设定内容' })));
-
-    await waitFor(() => {
-      expect(getByText('失败只有一种，那就是半途而废。')).toBeTruthy();
-      expect(getByText('——王群')).toBeTruthy();
-      expect(getByTestId('quote-card-top')).toBeTruthy();
-      expect(getByTestId('quote-card-back-1')).toBeTruthy();
-      expect(getByTestId('quote-card-back-2')).toBeTruthy();
-      expect(getByTestId('quote-card-back-3')).toBeTruthy();
-      expect(getByTestId('quote-card-back-4')).toBeTruthy();
-    });
-
-    expect(queryByText('凡事预则立，不预则废。')).toBeNull();
-    expect(queryByText('——《礼记·中庸》')).toBeNull();
-    expect(queryByText('不积跬步，无以至千里；不积小流，无以成江海。')).toBeNull();
-  });
-
-  it('rotates to the next quote when clicking 换一换 and loops in order', async () => {
-    const { getByRole, getByText, queryByText } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
-
-    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
-    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到目标设定内容' })));
-
-    await waitFor(() => {
-      expect(getByText('失败只有一种，那就是半途而废。')).toBeTruthy();
-      expect(getByText('——王群')).toBeTruthy();
-    });
-
-    fireEvent.press(getByRole('button', { name: '换一换目标引言' }));
-
-    await waitFor(() => {
-      expect(getByText('凡事预则立，不预则废。')).toBeTruthy();
-      expect(getByText('——《礼记·中庸》')).toBeTruthy();
-    });
-
-    expect(queryByText('失败只有一种，那就是半途而废。')).toBeNull();
-  });
-
-  it('uses a strong card-rotation transition instead of a text-only quote swap', async () => {
+  it('renders the static quote image in 目标设定 with the 雷军 asset', async () => {
+    const quoteAsset = require('../../../../assets/primary-tabs/plan-target-quote-card.png');
     const { getByRole, getByTestId } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
 
     fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
     fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到目标设定内容' })));
 
-    const topCard = await waitFor(() => getByTestId('quote-card-top'));
-    const secondCard = getByTestId('quote-card-back-1');
-    const topAnimatedStyle = findStyleEntryWithKeys(topCard.props.style, ['transform', 'opacity']);
-    const secondAnimatedStyle = findStyleEntryWithKeys(secondCard.props.style, ['transform', 'opacity']);
-    const topStyle = StyleSheet.flatten(topCard.props.style) as { borderWidth?: number; borderColor?: string } | null;
-    const backStyle = StyleSheet.flatten(secondCard.props.style) as { borderWidth?: number; borderColor?: string } | null;
+    const quoteImage = await waitFor(() => getByTestId('plan-target-quote-card'));
+    expect(quoteImage.props.source).toBe(quoteAsset);
+  });
 
-    expect(topAnimatedStyle).toBeTruthy();
-    expect(secondAnimatedStyle).toBeTruthy();
-    expect(topStyle?.borderWidth).toBe(2);
-    expect(backStyle?.borderWidth).toBe(2);
-    expect(topStyle?.borderColor).toBe('#B98A67');
-    expect(backStyle?.borderColor).toBe('#B98A67');
+  it('renders the target-setting detail divider with the dedicated line image asset', async () => {
+    const dividerAsset = require('../../../../assets/primary-tabs/plan-target-divider-line.png');
+    const { getByRole, getByTestId } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
 
-    const topTransform = topAnimatedStyle?.transform as Array<Record<string, unknown>>;
-    const secondTransform = secondAnimatedStyle?.transform as Array<Record<string, unknown>>;
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到目标设定内容' })));
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '查看短期目标详情' })));
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '查看长期目标详情' })));
 
-    expect(topTransform.some((item) => Object.prototype.hasOwnProperty.call(item, 'rotateX'))).toBe(true);
-    expect(topTransform.some((item) => Object.prototype.hasOwnProperty.call(item, 'translateY'))).toBe(true);
-    expect(topTransform.some((item) => Object.prototype.hasOwnProperty.call(item, 'scale'))).toBe(true);
-    expect(secondTransform.some((item) => Object.prototype.hasOwnProperty.call(item, 'translateY'))).toBe(true);
-    expect(secondTransform.some((item) => Object.prototype.hasOwnProperty.call(item, 'scale'))).toBe(true);
+    await waitFor(() => {
+      expect(getByTestId('short-goal-divider').props.source).toBe(dividerAsset);
+      expect(getByTestId('long-goal-divider').props.source).toBe(dividerAsset);
+    });
+  });
+
+  it('renders a 20x20 time icon to the left of 时间段 in both target-setting goal cards', async () => {
+    const timeIconAsset = require('../../../../assets/primary-tabs/plan-target-time-icon.png');
+    const { getByRole, getByTestId } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
+
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到目标设定内容' })));
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '查看短期目标详情' })));
+    fireEvent.press(await waitFor(() => getByRole('button', { name: '查看长期目标详情' })));
+
+    const shortTimeIcon = await waitFor(() => getByTestId('short-goal-time-icon'));
+    const longTimeIcon = await waitFor(() => getByTestId('long-goal-time-icon'));
+    const shortTimeIconStyle = StyleSheet.flatten(shortTimeIcon.props.style) as { width?: number; height?: number } | null;
+    const longTimeIconStyle = StyleSheet.flatten(longTimeIcon.props.style) as { width?: number; height?: number } | null;
+
+    expect(shortTimeIcon.props.source).toBe(timeIconAsset);
+    expect(longTimeIcon.props.source).toBe(timeIconAsset);
+    expect(shortTimeIconStyle?.width).toBe(20);
+    expect(shortTimeIconStyle?.height).toBe(20);
+    expect(longTimeIconStyle?.width).toBe(20);
+    expect(longTimeIconStyle?.height).toBe(20);
   });
 
   it('uses softer animation timing and roomier spacing for the target-setting detail sections', async () => {
@@ -522,38 +495,22 @@ describe('PlanTab AI路径规划', () => {
     });
   });
 
-  it('renders the quote stack as lined paper cards with stronger edges and hidden back-card copy', async () => {
-    const { getByRole, getByTestId, queryByText } = await render(<PrimaryTabsScreen onBackToAuth={() => undefined} />);
+  it('opens the exam-plan form when clicking the centered 考试规划 card', async () => {
+    const onOpenExamPlanForm = jest.fn();
+    const { getByRole, getByText } = await render(
+      <PrimaryTabsScreen onBackToAuth={() => undefined} onOpenExamPlanForm={onOpenExamPlanForm} />,
+    );
 
     fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到计划页' })));
-    fireEvent.press(await waitFor(() => getByRole('button', { name: '切换到目标设定内容' })));
 
-    const topCard = await waitFor(() => getByTestId('quote-card-top'));
-    const backCard = getByTestId('quote-card-back-1');
-    const topPaperLines = getByTestId('quote-card-top-lines');
-    const backPaperLines = getByTestId('quote-card-back-1-lines');
-    const topStyle = StyleSheet.flatten(topCard.props.style) as {
-      borderWidth?: number;
-      borderColor?: string;
-      backgroundColor?: string;
-    } | null;
-    const backStyle = StyleSheet.flatten(backCard.props.style) as {
-      borderWidth?: number;
-      borderColor?: string;
-      backgroundColor?: string;
-    } | null;
+    await waitFor(() => {
+      expect(getByText('考试规划')).toBeTruthy();
+      expect(getByText('根据考试时间安排学习计划和任务')).toBeTruthy();
+    });
 
-    expect(topPaperLines).toBeTruthy();
-    expect(backPaperLines).toBeTruthy();
-    expect(topStyle?.borderWidth).toBe(2);
-    expect(backStyle?.borderWidth).toBe(2);
-    expect(topStyle?.borderColor).toBe('#B98A67');
-    expect(backStyle?.borderColor).toBe('#B98A67');
-    expect(topStyle?.backgroundColor).toBe('#F8F1E6');
-    expect(backStyle?.backgroundColor).toBe('#F8F1E6');
+    fireEvent.press(getByRole('button', { name: '考试规划当前居中卡片' }));
 
-    expect(queryByText('凡事预则立，不预则废。')).toBeNull();
-    expect(queryByText('——《礼记·中庸》')).toBeNull();
+    expect(onOpenExamPlanForm).toHaveBeenCalledTimes(1);
   });
 
   it('cleans up target-setting animations before a second render without animated act warnings', async () => {
@@ -563,7 +520,6 @@ describe('PlanTab AI路径规划', () => {
     fireEvent.press(await waitFor(() => firstRender.getByRole('button', { name: '切换到计划页' })));
     fireEvent.press(await waitFor(() => firstRender.getByRole('button', { name: '切换到目标设定内容' })));
     fireEvent.press(await waitFor(() => firstRender.getByRole('button', { name: '查看短期目标详情' })));
-    fireEvent.press(await waitFor(() => firstRender.getByRole('button', { name: '换一换目标引言' })));
 
     await firstRender.unmount();
 
@@ -580,4 +536,5 @@ describe('PlanTab AI路径规划', () => {
     expect(warningMessages).not.toContain('not wrapped in act');
     consoleErrorSpy.mockRestore();
   });
+
 });

@@ -39,3 +39,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Local agent / tooling artifacts (project-specific)
+/.claude/
+/.superpowers/
+/.packaging-backup/
+
+# Internal design / brainstorm artifacts
+/docs/superpowers/

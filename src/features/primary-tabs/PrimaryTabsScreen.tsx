@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -13,7 +13,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
 
 import {
   getNextPlanIndex,
@@ -22,33 +21,34 @@ import {
   PLAN_CARD_MOTION,
   PLAN_CAROUSEL_AUTOPLAY_MS,
 } from './planCarousel';
+import { LinearGradient } from 'expo-linear-gradient';
 import { communityEntryCards, communityPosts, type CommunityPostImageLayout, type CommunityPostKey } from './communityPageData';
 import { profileHistoryColumns, profileQuickEntries, profileUtilityItems, type ProfileHistoryColumn, type ProfileUtilityItem } from './profilePageData';
 import { trainingAssetMap } from './trainingAssetMap';
 import { trainingPageConfig } from './trainingPageConfig';
 
-type TabKey = 'study' | 'plan' | 'community' | 'profile';
+export type TabKey = 'study' | 'plan' | 'community' | 'profile';
 
-const moodEchoAssets = {
-  happy: [
-    require('../../../assets/mood/echo/开心图案.png'),
-    require('../../../assets/mood/echo/开心文字.png'),
-  ],
-  worry: [
-    require('../../../assets/mood/echo/烦恼图案.png'),
-    require('../../../assets/mood/echo/烦恼文字.png'),
-  ],
-  tired: [
-    require('../../../assets/mood/echo/疲惫图案.png'),
-    require('../../../assets/mood/echo/疲惫文字.png'),
-  ],
-  calm: [
-    require('../../../assets/mood/echo/难过图案.png'),
-    require('../../../assets/mood/echo/难过文字.png'),
-  ],
+const moodEchoAssets: Record<MoodPickerKey, { front: any; back: any }> = {
+  happy: {
+    front: require('../../../assets/primary-tabs/mood-echo/happy-front.png'),
+    back: require('../../../assets/primary-tabs/mood-echo/happy-back.png'),
+  },
+  worry: {
+    front: require('../../../assets/primary-tabs/mood-echo/worry-front-new.png'),
+    back: require('../../../assets/primary-tabs/mood-echo/worry-back-new.png'),
+  },
+  tired: {
+    front: require('../../../assets/primary-tabs/mood-echo/tired-front.png'),
+    back: require('../../../assets/primary-tabs/mood-echo/tired-back.png'),
+  },
+  calm: {
+    front: require('../../../assets/primary-tabs/mood-echo/calm-front.png'),
+    back: require('../../../assets/primary-tabs/mood-echo/calm-back.png'),
+  },
 };
 type StudyMode = 'video' | 'training';
-type PlanSecondaryMode = 'ai-path' | 'target-setting' | 'mood-picker';
+type PlanSecondaryMode = 'ai-path' | 'target-setting';
 type MoodPickerKey = 'happy' | 'worry' | 'tired' | 'calm';
 const MOBILE_CANVAS_WIDTH = 402;
 
@@ -57,25 +57,28 @@ type PrimaryTabsScreenProps = {
   onOpenOnboarding?: () => void;
   onOpenMood?: () => void;
   onOpenExamPlan?: () => void;
+  onOpenExamPlanForm?: () => void;
   onOpenCheckin?: () => void;
   onOpenDailyTask?: () => void;
   onOpenPersona?: () => void;
+  onOpenMoodPicker?: () => void;
+  initialShowFirstTaskModal?: boolean;
+  onFirstTaskModalConsumed?: () => void;
+  initialTab?: TabKey;
+  moodEcho?: { moodKey: MoodPickerKey; text: string } | null;
 };
 
 const assets = {
-  background: require('../../../assets/primary-tabs/bgc1.png'),
+  background: require('../../../assets/profile-page/page-bg.png'),
   cityHero: require('../../../assets/primary-tabs/bgc2.png'),
   deskHero: require('../../../assets/primary-tabs/bgc3.png'),
   target: require('../../../assets/primary-tabs/TARGET.png'),
   result: require('../../../assets/primary-tabs/RESULT.png'),
-  tabStudy: require('../../../assets/primary-tabs/button1.png'),
-  tabStudyActive: require('../../../assets/primary-tabs/button1-active.png'),
+  tabStudy: require('../../../assets/primary-tabs/learning.svg'),
   tabPlan: require('../../../assets/primary-tabs/button2.png'),
-  tabPlanActive: require('../../../assets/primary-tabs/button2-active.png'),
   tabCommunity: require('../../../assets/primary-tabs/button3.png'),
-  tabCommunityActive: require('../../../assets/primary-tabs/button3-active.png'),
   tabProfile: require('../../../assets/primary-tabs/button4.png'),
-  tabProfileActive: require('../../../assets/primary-tabs/button4-active.png'),
+  mascotCenter: require('../../../assets/primary-tabs/icon1.png'),
   mascotMain: require('../../../assets/primary-tabs/icon1.png'),
   mascotTiny: require('../../../assets/primary-tabs/icon2.png'),
   mascotNote: require('../../../assets/primary-tabs/icon3.png'),
@@ -103,10 +106,46 @@ const assets = {
   video2: require('../../../assets/primary-tabs/video2.png'),
   video3: require('../../../assets/primary-tabs/video3.png'),
   video4: require('../../../assets/primary-tabs/video4.png'),
-  course1: require('../../../assets/primary-tabs/course1.png'),
+  studySectionRecommend: require('../../../assets/primary-tabs/study-section-recommend.png'),
+  studySectionRecommendLarge: require('../../../assets/primary-tabs/study-section-recommend-large.png'),
+  studyRankingTop3: require('../../../assets/primary-tabs/study-ranking-top3.png'),
+  studyRankingNew: require('../../../assets/primary-tabs/study-ranking-new.png'),
+  studyGoalTabDivider: require('../../../assets/primary-tabs/study-goal-tab-divider.png'),
+  studyGoalTabActiveBg: require('../../../assets/primary-tabs/study-goal-tab-active-bg.png'),
+  trainingSprintSticker: require('../../../assets/primary-tabs/training-sprint-sticker.png'),
+  trainingSummarySticker: require('../../../assets/primary-tabs/training-summary-sticker.png'),
+  studySyncDecor: require('../../../assets/primary-tabs/study-sync-decor.svg'),
+  studyCourseDecor: require('../../../assets/primary-tabs/study-course-decor.svg'),
+  studyGuideDecor: require('../../../assets/primary-tabs/study-guide-decor.png'),
+  studySearchIconImage: require('../../../assets/primary-tabs/Frame.png'),
+  checkinMascot: require('../../../assets/checkin/profile.png'),
+  checkinPopupBg: require('../../../assets/checkin/checkin-popup-bg.png'),
+  planTargetCardBg: require('../../../assets/primary-tabs/plan-target-card-bg.png'),
+  planTargetQuoteCard: require('../../../assets/primary-tabs/plan-target-quote-card.png'),
+  planTargetShortGoalLabel: require('../../../assets/primary-tabs/plan-target-short-goal-label.png'),
+  planTargetLongGoalLabel: require('../../../assets/primary-tabs/plan-target-long-goal-label.png'),
+  planTargetActionIcon: require('../../../assets/primary-tabs/plan-target-action-icon.png'),
+  planTargetHeaderImage: require('../../../assets/primary-tabs/plan-target-header-image.png'),
+  planTargetDecorRight: require('../../../assets/primary-tabs/plan-target-decor-right.png'),
+  planTargetDecorLeft: require('../../../assets/primary-tabs/plan-target-decor-left.png'),
+  planTargetEditButton: require('../../../assets/primary-tabs/plan-target-edit-button.png'),
+  planTargetArrowCollapsed: require('../../../assets/primary-tabs/target-arrow-collapsed.png'),
+  planTargetArrowExpanded: require('../../../assets/primary-tabs/target-arrow-expanded.png'),
+  planSwitchButton: require('../../../assets/primary-tabs/plan-switch-button.png'),
+  planTargetGoalIcon: require('../../../assets/primary-tabs/target-goal-icon.png'),
+  planTargetDividerLine: require('../../../assets/primary-tabs/plan-target-divider-line.png'),
+  planTargetTimeIcon: require('../../../assets/primary-tabs/plan-target-time-icon.png'),
+  planTargetBottomCardBg: require('../../../assets/primary-tabs/plan-target-bottom-card-bg.png'),
+  planRecommendationStudyBg: require('../../../assets/primary-tabs/plan-recommendation-study-bg.png'),
+  planRecommendationKnowledgeBg: require('../../../assets/primary-tabs/plan-recommendation-knowledge-bg.png'),
+  planRecommendationExamBg: require('../../../assets/primary-tabs/plan-recommendation-exam-bg.png'),
+  planTargetCaseContent: require('../../../assets/primary-tabs/plan-target-case-content.png'),
+  planTargetResultTitle: require('../../../assets/primary-tabs/plan-target-result-title.png'),
+  planTargetResultDesc: require('../../../assets/primary-tabs/plan-target-result-desc.png'),
+  course1: require('../../../assets/primary-tabs/study-course-banner.png'),
   course2: require('../../../assets/primary-tabs/course2.png'),
   course3: require('../../../assets/primary-tabs/course3.png'),
-  course4: require('../../../assets/primary-tabs/course4.png'),
+  course4: require('../../../assets/primary-tabs/study-course-banner.png'),
   communityJessica: require('../../../assets/community-page/post-jessica.png'),
   communityMinbie1: require('../../../assets/community-page/post-minbie-1.png'),
   communityMinbie2: require('../../../assets/community-page/post-minbie-2.png'),
@@ -114,22 +153,36 @@ const assets = {
   communityMinbie4: require('../../../assets/community-page/post-minbie-4.png'),
   communityMinbie5: require('../../../assets/community-page/post-minbie-5.png'),
   communityCaaary: require('../../../assets/community-page/post-caaary.png'),
-  profileAnalysisChart: require('../../../assets/profile-page/profile-analysis-chart.png'),
-  profileAnalysisTitle: require('../../../assets/profile-page/profile-analysis-title.png'),
-  profileBottomIllustration: require('../../../assets/profile-page/profile-bottom-illustration.png'),
+  communityEntryPartner: require('../../../assets/community-page/entry-partner.png'),
+  communityEntryStudyRoom: require('../../../assets/community-page/entry-study-room.png'),
+  communityEntryCareer: require('../../../assets/community-page/entry-career.png'),
+  communityEntryHelp: require('../../../assets/community-page/entry-help.png'),
+  communityTopIcon: require('../../../assets/community-page/top-icon.png'),
+  communityBanner: require('../../../assets/community-page/community-banner.png'),
+  communityPostMinbieReplaced: require('../../../assets/community-page/post-minbie-replaced.png'),
+  communityPostCaaaryReplaced: require('../../../assets/community-page/post-caaary-replaced.png'),
+  profileLoginCard: require('../../../assets/profile-page/login-card.png'),
+  profileBackground: require('../../../assets/profile-page/profile-bg-cropped-v2.png'),
+  profileLoginDecor: require('../../../assets/profile-page/login-decor.png'),
+  profileSectionBar: require('../../../assets/profile-page/section-bar.png'),
+  profileAnalysisChart: require('../../../assets/profile-page/analysis-chart.png'),
   profileChevronRight: require('../../../assets/profile-page/profile-chevron-right.png'),
   profileHistoryCourseColumn: require('../../../assets/profile-page/profile-history-course-column.png'),
   profileHistoryVideoColumn: require('../../../assets/profile-page/profile-history-video-column.png'),
-  profileLoginAvatarPlaceholder: require('../../../assets/profile-page/profile-login-avatar-placeholder.png'),
-  profileMascotSmall: require('../../../assets/profile-page/profile-mascot-small.png'),
-  profileUtilityBookmark: require('../../../assets/profile-page/profile-utility-bookmark.png'),
-  profileUtilityFeedback: require('../../../assets/profile-page/profile-utility-feedback.png'),
-  profileUtilityPoints: require('../../../assets/profile-page/profile-utility-points.png'),
-  profileUtilityResume: require('../../../assets/profile-page/profile-utility-resume.png'),
-  profileUtilityShare: require('../../../assets/profile-page/profile-utility-share.png'),
-  profileUtilityTaskCenter: require('../../../assets/profile-page/profile-utility-task-center.png'),
+  profileHistory1: require('../../../assets/profile-page/profile-history-1.png'),
+  profileHistory2: require('../../../assets/profile-page/profile-history-2.png'),
+  profileMascotLarge: require('../../../assets/profile-page/mascot-large.png'),
+  profileLoginMascot: require('../../../assets/profile-page/profile-login-mascot.png'),
+  profileIconGear: require('../../../assets/profile-page/icon-gear.png'),
+  profileIconDatabase: require('../../../assets/profile-page/icon-database.png'),
+  profileIconQuestion: require('../../../assets/profile-page/icon-question.png'),
+  profileIconPuzzle: require('../../../assets/profile-page/icon-puzzle.png'),
+  profileIconCV: require('../../../assets/profile-page/icon-cv.png'),
+  profileIconA: require('../../../assets/profile-page/icon-a.png'),
   firstTaskTitleBubble: require('../../../assets/first-task-popup/Group 1103.png'),
+  firstTaskPopupBg: require('../../../assets/first-task-popup/bgc.png'),
   firstTaskMascot: require('../../../assets/first-task-popup/Group 33 (1) 1.png'),
+  firstTaskBtnMine: require('../../../assets/first-task-popup/btn-mine.png'),
   firstTaskClose: require('../../../assets/first-task-popup/Vector.png'),
   firstTaskSkip: require('../../../assets/first-task-popup/跳过.png'),
   firstTaskCompletedChip: require('../../../assets/first-task-popup/已完成.png'),
@@ -141,6 +194,8 @@ const assets = {
   firstTaskIconCareer: require('../../../assets/first-task-popup/Frame（3）.png'),
   firstTaskIconPost: require('../../../assets/first-task-popup/Frame（4）.png'),
   firstTaskIconStudyRoom: require('../../../assets/first-task-popup/Frame（5）.png'),
+  firstTaskIncompleteChipBg: require('../../../assets/first-task-popup/incomplete-chip-bg.png'),
+  firstTaskCompletedChipBg: require('../../../assets/first-task-popup/completed-chip-bg.png'),
   skipConfirmCard: require('../../../assets/first-task-skip/Group 1286.png'),
   skipConfirmMascot: require('../../../assets/first-task-skip/Group 33 (1) 1.png'),
   skipConfirmClose: require('../../../assets/first-task-skip/Vector.png'),
@@ -149,16 +204,16 @@ const assets = {
 } as const;
 
 const tabs = [
-  { key: 'study', label: '学习', icon: assets.tabStudy, activeIcon: assets.tabStudyActive },
-  { key: 'plan', label: '计划', icon: assets.tabPlan, activeIcon: assets.tabPlanActive },
-  { key: 'community', label: '社区', icon: assets.tabCommunity, activeIcon: assets.tabCommunityActive },
-  { key: 'profile', label: '我的', icon: assets.tabProfile, activeIcon: assets.tabProfileActive },
+  { key: 'study', label: '学习', icon: assets.tabStudy },
+  { key: 'plan', label: '计划', icon: assets.tabPlan },
+  { key: 'community', label: '社区', icon: assets.tabCommunity },
+  { key: 'profile', label: '我的', icon: assets.tabProfile },
 ] as const;
 const leftTabs = tabs.slice(0, 2);
 const rightTabs = tabs.slice(2);
 
 const firstTaskPopupItems = [
-  { key: 'profile', title: '查看人物画像', points: '+20', icon: assets.firstTaskIconProfile, completed: true },
+  { key: 'profile', title: '查看人物画像', points: '+20', icon: assets.firstTaskIconProfile, completed: false },
   { key: 'checkin', title: '完成一次学习打卡', points: '+10', icon: assets.firstTaskIconCheckin, completed: false },
   { key: 'sprint', title: '完成一次考试冲刺', points: '+30', icon: assets.firstTaskIconSprint, completed: false },
   { key: 'career', title: '完成一次职业规划', points: '+20', icon: assets.firstTaskIconCareer, completed: false },
@@ -174,26 +229,8 @@ const videoCards = [
 ] as const;
 
 const weeklyRankingCards = [
-  {
-    key: 'top3',
-    badge: '热门排行 TOP3',
-    title: '本周课程排行',
-    items: [
-      { key: 'r1', cover: assets.icon13, title: '心理学：我知无不言，它好不可靠', note: '华中师范大学' },
-      { key: 'r2', cover: assets.icon14, title: '心理学与生活', note: '南京大学' },
-      { key: 'r3', cover: assets.icon15, title: '大学英语自学课程', note: '北京科技大学' },
-    ],
-  },
-  {
-    key: 'new',
-    badge: '新课榜',
-    title: '本周课程排行',
-    items: [
-      { key: 'n1', cover: assets.icon16, title: '新媒体运营入门', note: '复旦大学' },
-      { key: 'n2', cover: assets.icon17, title: 'Excel 数据分析', note: '浙江大学' },
-      { key: 'n3', cover: assets.result, title: '高效复盘方法论', note: '中国人民大学' },
-    ],
-  },
+  { key: 'top3', art: assets.studyRankingTop3 },
+  { key: 'new', art: assets.studyRankingNew },
 ] as const;
 
 const studyGoalTasks = ['1.背30个单词', '2.一篇口语跟读', '3.看教学视频'] as const;
@@ -230,69 +267,70 @@ const planRecommendationCards = [
   },
 ] as const;
 
-const targetSettingQuotes = [
-  { key: 'wang-qun', quote: '失败只有一种，那就是半途而废。', author: '——王群' },
-  { key: 'li-ji', quote: '凡事预则立，不预则废。', author: '——《礼记·中庸》' },
-  { key: 'xun-zi', quote: '不积跬步，无以至千里；不积小流，无以成江海。', author: '——荀子' },
-  { key: 'gao-er-ji', quote: '一个人追求的目标越高，他的才力就发展得越快，对社会就越有益。', author: '——高尔基' },
-  { key: 'li-kai-fu', quote: '把时间用在进步上，而不是抱怨上。', author: '——李开复' },
-] as const;
-
-const moodPickerPages = [
-  {
-    key: 'happy',
-    title: '开心',
-    titleEn: 'Feeling Happy',
-    ellipse: require('../../../assets/mood/happy/Ellipse 745.png'),
-    character: require('../../../assets/mood/happy/Group 1663.png'),
-    defaultCopy: '保持这份快乐，让它像涟漪一样传递给更多人吧~',
-  },
-  {
-    key: 'worry',
-    title: '烦恼',
-    titleEn: 'Feeling Annoyance',
-    ellipse: require('../../../assets/mood/worry/Ellipse 745.png'),
-    character: require('../../../assets/mood/worry/Group 1664.png'),
-    defaultCopy: '烦恼像云朵，看着很大却终会飘散。深呼吸，我们一步步拆解它！',
-  },
-  {
-    key: 'tired',
-    title: '疲惫',
-    titleEn: 'Feeling Tired',
-    ellipse: require('../../../assets/mood/tired/Ellipse 745.png'),
-    character: require('../../../assets/mood/tired/Group 1665.png'),
-    defaultCopy: '辛苦的你像充电中的手机，需要暂停才能满格复活',
-  },
-  {
-    key: 'calm',
-    title: '平静',
-    titleEn: 'Feeling Calm',
-    ellipse: require('../../../assets/mood/calm/Ellipse 745.png'),
-    character: require('../../../assets/mood/calm/Group 1683.png'),
-    defaultCopy: '没关系的，我在这里陪你慢慢等乌云过去。',
-  },
-] as const satisfies ReadonlyArray<{
-  key: MoodPickerKey;
-  title: string;
-  titleEn: string;
-  ellipse: number;
-  character: number;
-  defaultCopy: string;
-}>;
-
 export function PrimaryTabsScreen({
   onBackToAuth,
   onOpenOnboarding,
   onOpenMood,
   onOpenExamPlan,
+  onOpenExamPlanForm,
   onOpenCheckin,
   onOpenDailyTask,
   onOpenPersona,
+  onOpenMoodPicker,
+  initialShowFirstTaskModal = false,
+  onFirstTaskModalConsumed,
+  initialTab,
+  moodEcho,
 }: PrimaryTabsScreenProps) {
-  const [activeTab, setActiveTab] = useState<TabKey>('study');
-  const [isFirstTaskModalVisible, setIsFirstTaskModalVisible] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab ?? 'study');
+  const [isFirstTaskModalVisible, setIsFirstTaskModalVisible] = useState(initialShowFirstTaskModal);
   const firstTaskModalTranslateY = useRef(new Animated.Value(520)).current;
   const [isSkipConfirmVisible, setIsSkipConfirmVisible] = useState(false);
+  const hasConsumedInitialFirstTask = useRef(!initialShowFirstTaskModal);
+  const [isProfileTaskCompleted, setIsProfileTaskCompleted] = useState(initialShowFirstTaskModal);
+
+  // 底部 Tab 激活态圆圈滑动动画
+  const TAB_INDICATOR_X: Record<TabKey, number> = { study: 0, plan: 70, community: 206, profile: 276 };
+  const tabIndicatorX = useRef(new Animated.Value(TAB_INDICATOR_X[initialTab ?? 'study'])).current;
+  const tabIndicatorBlueOpacity = useRef(new Animated.Value(1)).current;
+  const tabIndicatorWarmOpacity = useRef(new Animated.Value(0)).current;
+  const prevActiveTabForIndicator = useRef<TabKey>(initialTab ?? 'study');
+
+  useEffect(() => {
+    if (initialShowFirstTaskModal && !hasConsumedInitialFirstTask.current) {
+      hasConsumedInitialFirstTask.current = true;
+      setIsProfileTaskCompleted(true);
+      onFirstTaskModalConsumed?.();
+    }
+  }, [initialShowFirstTaskModal, onFirstTaskModalConsumed]);
+
+  // 底部 Tab 激活态圆圈：全场景 spring 滑动，颜色在跨组时随滑动交叉淡变
+  useEffect(() => {
+    const prev = prevActiveTabForIndicator.current;
+    const next = activeTab;
+    if (prev === next) {
+      return;
+    }
+    const nextX = TAB_INDICATOR_X[next];
+    const isWarm = next === 'community' || next === 'profile';
+    const wasWarm = prev === 'community' || prev === 'profile';
+    const colorChanged = isWarm !== wasWarm;
+
+    const animations: Animated.CompositeAnimation[] = [
+      Animated.spring(tabIndicatorX, { toValue: nextX, tension: 90, friction: 10, useNativeDriver: true }),
+    ];
+    if (colorChanged) {
+      // 颜色层 opacity 用 JS 驱动（保证测试环境与 SSR 可同步更新）
+      animations.push(
+        Animated.timing(tabIndicatorBlueOpacity, { toValue: isWarm ? 0 : 1, duration: 280, useNativeDriver: false }),
+        Animated.timing(tabIndicatorWarmOpacity, { toValue: isWarm ? 1 : 0, duration: 280, useNativeDriver: false }),
+      );
+    }
+
+    Animated.parallel(animations).start();
+
+    prevActiveTabForIndicator.current = next;
+  }, [activeTab]);
   const skipConfirmModalTranslateY = useRef(new Animated.Value(520)).current;
   const isStudyTab = activeTab === 'study';
   const isPlanTab = activeTab === 'plan';
@@ -365,10 +403,6 @@ export function PrimaryTabsScreen({
   };
 
   const handleBottomIpPress = () => {
-    if (!isStudyTab) {
-      return;
-    }
-
     setIsFirstTaskModalVisible(true);
   };
 
@@ -412,13 +446,13 @@ export function PrimaryTabsScreen({
 
   const content = useMemo(() => {
     if (activeTab === 'plan') {
-      return <PlanTab />;
+      return <PlanTab onOpenExamPlanForm={onOpenExamPlanForm} onOpenMoodPicker={onOpenMoodPicker} moodEcho={moodEcho} />;
     }
     if (activeTab === 'community') {
       return <CommunityTab />;
     }
     return <ProfileTab />;
-  }, [activeTab]);
+  }, [activeTab, onOpenExamPlanForm, onOpenMoodPicker]);
 
   return (
     <ImageBackground source={assets.background} resizeMode="cover" style={styles.page}>
@@ -475,8 +509,27 @@ export function PrimaryTabsScreen({
             )}
           </ScrollView>
 
-        <BlurView testID="primary-bottom-tabs" intensity={34} tint="light" style={styles.bottomTabs}>
+        <View testID="primary-bottom-tabs" style={styles.bottomTabs}>
           <View testID="bottom-tabs-main-row" style={styles.bottomTabsMainRow}>
+            <Animated.View
+              testID="bottom-tab-indicator"
+              style={[
+                styles.tabIndicator,
+                {
+                  transform: [{ translateX: tabIndicatorX }],
+                  pointerEvents: 'none',
+                },
+              ]}
+            >
+              <Animated.View
+                testID="bottom-tab-indicator-blue"
+                style={[styles.tabIndicatorLayer, { backgroundColor: '#CDEAFA', opacity: tabIndicatorBlueOpacity }]}
+              />
+              <Animated.View
+                testID="bottom-tab-indicator-warm"
+                style={[styles.tabIndicatorLayer, { backgroundColor: '#FFE2CD', opacity: tabIndicatorWarmOpacity }]}
+              />
+            </Animated.View>
             <View testID="bottom-tabs-left-group" style={styles.bottomTabsSideGroup}>
               {leftTabs.map((tab) => {
                 const isActive = tab.key === activeTab;
@@ -484,24 +537,14 @@ export function PrimaryTabsScreen({
                 return (
                   <Pressable
                     key={tab.key}
+                    testID={`bottom-tab-${tab.key}`}
                     accessibilityRole="button"
                     accessibilityLabel={`切换到${tab.label}页`}
                     onPress={() => handleTabPress(tab.key)}
                     style={styles.tabButton}
                   >
-                    <Image
-                      source={isActive ? tab.activeIcon : tab.icon}
-                      style={isStudyTab ? styles.studyTabIcon : styles.tabIcon}
-                      resizeMode="contain"
-                    />
-                    <Text
-                      style={[
-                        isStudyTab ? styles.studyTabLabel : styles.tabLabel,
-                        isActive ? (isStudyTab ? styles.studyTabLabelActive : styles.tabLabelActive) : null,
-                      ]}
-                    >
-                      {tab.label}
-                    </Text>
+                    <Image source={tab.icon} style={styles.tabIcon} resizeMode="contain" />
+                    <Text style={styles.tabLabel}>{tab.label}</Text>
                   </Pressable>
                 );
               })}
@@ -514,7 +557,7 @@ export function PrimaryTabsScreen({
               onPress={handleBottomIpPress}
               style={styles.bottomTabsIpButton}
             >
-              <Image source={assets.mascotMain} style={styles.bottomTabsIpIcon} resizeMode="contain" />
+              <Image source={assets.mascotCenter} style={styles.bottomTabsIpIcon} resizeMode="contain" />
             </Pressable>
 
             <View testID="bottom-tabs-right-group" style={styles.bottomTabsSideGroup}>
@@ -524,30 +567,20 @@ export function PrimaryTabsScreen({
                 return (
                   <Pressable
                     key={tab.key}
+                    testID={`bottom-tab-${tab.key}`}
                     accessibilityRole="button"
                     accessibilityLabel={`切换到${tab.label}页`}
                     onPress={() => handleTabPress(tab.key)}
                     style={styles.tabButton}
                   >
-                    <Image
-                      source={isActive ? tab.activeIcon : tab.icon}
-                      style={isStudyTab ? styles.studyTabIcon : styles.tabIcon}
-                      resizeMode="contain"
-                    />
-                    <Text
-                      style={[
-                        isStudyTab ? styles.studyTabLabel : styles.tabLabel,
-                        isActive ? (isStudyTab ? styles.studyTabLabelActive : styles.tabLabelActive) : null,
-                      ]}
-                    >
-                      {tab.label}
-                    </Text>
+                    <Image source={tab.icon} style={styles.tabIcon} resizeMode="contain" />
+                    <Text style={styles.tabLabel}>{tab.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
           </View>
-        </BlurView>
+        </View>
           {isFirstTaskModalVisible ? (
             <View testID="first-task-modal-overlay" style={styles.firstTaskModalOverlay}>
               <Pressable
@@ -565,7 +598,11 @@ export function PrimaryTabsScreen({
                     : styles.firstTaskModalSheet
                 }
               >
+                <View style={styles.firstTaskModalMascotFloat} pointerEvents="none">
+                  <Image source={assets.firstTaskMascot} style={styles.firstTaskModalMascot} resizeMode="contain" />
+                </View>
                 <View testID="first-task-modal-card" style={styles.firstTaskModalCard}>
+                  <Image source={assets.firstTaskPopupBg} style={styles.firstTaskModalCardBackground} resizeMode="cover" />
                   <View style={styles.firstTaskModalHandle} />
                   <Pressable
                       accessibilityRole="button"
@@ -576,14 +613,14 @@ export function PrimaryTabsScreen({
                       <Image source={assets.firstTaskSkip} style={styles.firstTaskModalSkipImage} resizeMode="contain" />
                     </Pressable>
                   <View style={styles.firstTaskModalHeroRow}>
-                    <Image source={assets.firstTaskMascot} style={styles.firstTaskModalMascot} resizeMode="contain" />
                     <View style={styles.firstTaskModalHeroCopy}>
                       <Image source={assets.firstTaskTitleBubble} style={styles.firstTaskModalTitleBubble} resizeMode="contain" />
-                      <Text style={styles.firstTaskModalSubtitle}>完成下方任务，解锁你的专属成长画像</Text>
                     </View>
                   </View>
                   <View testID="first-task-modal-task-list" style={styles.firstTaskModalTaskList}>
-                    {firstTaskPopupItems.map((item) => (
+                    {firstTaskPopupItems.map((item) => {
+                      const isCompleted = item.key === 'profile' ? isProfileTaskCompleted : item.completed;
+                      return (
                       <Pressable
                         key={item.key}
                         testID={`first-task-modal-task-card-${item.key}`}
@@ -600,19 +637,23 @@ export function PrimaryTabsScreen({
                             <Text style={styles.firstTaskModalTaskPointsValue}>{item.points}</Text>
                           </Text>
                         </View>
-                        {item.completed ? (
+                        {isCompleted ? (
                           <View style={styles.firstTaskModalCompletedChip}>
+                            <Image source={assets.firstTaskCompletedChipBg} style={styles.firstTaskModalCompletedChipBackground} resizeMode="cover" />
                             <Text style={styles.firstTaskModalCompletedChipText}>已完成</Text>
                           </View>
                         ) : (
                           <View style={styles.firstTaskModalIncompleteChip}>
-                            <Text style={styles.firstTaskModalIncompleteChipText}>未完成</Text>
+                            <Image source={assets.firstTaskIncompleteChipBg} style={styles.firstTaskModalIncompleteChipBackground} resizeMode="cover" />
+                            <Text style={styles.firstTaskModalIncompleteChipText}>去完成</Text>
                           </View>
                         )}
                       </Pressable>
-                    ))}
+                      );
+                    })}
                   </View>
                   <Image source={assets.firstTaskCelebrate} style={styles.firstTaskModalCelebrate} resizeMode="contain" />
+                  <Image source={assets.firstTaskBtnMine} style={styles.firstTaskModalBtnMine} resizeMode="contain" />
                   <Pressable
                     testID="first-task-modal-close-button"
                     accessibilityRole="button"
@@ -644,18 +685,14 @@ export function PrimaryTabsScreen({
                 }
               >
                 <View testID="skip-confirm-modal-card" style={styles.skipConfirmCard}>
-                  <Image source={assets.skipConfirmMascot} style={styles.skipConfirmMascot} resizeMode="contain" />
+                  <Image source={assets.skipConfirmCard} style={styles.skipConfirmCardImage} resizeMode="contain" />
                   <Pressable
                     testID="skip-confirm-close"
                     accessibilityRole="button"
                     accessibilityLabel="关闭确认跳过弹窗"
                     onPress={closeSkipConfirm}
                     style={styles.skipConfirmCloseButton}
-                  >
-                    <Image source={assets.skipConfirmClose} style={styles.skipConfirmCloseImage} resizeMode="contain" />
-                  </Pressable>
-                  <Text style={styles.skipConfirmTitle}>是否确认跳过新手任务？</Text>
-                  <Image source={assets.skipConfirmCelebrate} style={styles.skipConfirmCelebrate} resizeMode="contain" />
+                  />
                   <View style={styles.skipConfirmButtons}>
                     <Pressable
                       testID="skip-confirm-cancel"
@@ -705,6 +742,38 @@ function StudyTab({
   const [checkinDone, setCheckinDone] = useState(false);
   const [showCheckinPopup, setShowCheckinPopup] = useState(false);
 
+  // 视频/训练 标题下方装饰黑线：宽度跟随选中文字
+  const studyModeTabWidthsRef = useRef<Record<string, number>>({});
+  const studyModeUnderlineWidthAnim = useRef(new Animated.Value(0)).current;
+  const animateStudyModeUnderlineTo = useCallback(
+    (key: StudyMode) => {
+      const width = studyModeTabWidthsRef.current[key] ?? 0;
+      Animated.timing(studyModeUnderlineWidthAnim, {
+        toValue: width,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    },
+    [studyModeUnderlineWidthAnim],
+  );
+  const handleStudyModeTabTextLayout = useCallback(
+    (key: StudyMode, width: number) => {
+      const prev = studyModeTabWidthsRef.current[key];
+      if (prev === width) {
+        return;
+      }
+      studyModeTabWidthsRef.current[key] = width;
+      if (key === studyMode) {
+        animateStudyModeUnderlineTo(key);
+      }
+    },
+    [studyMode, animateStudyModeUnderlineTo],
+  );
+  useEffect(() => {
+    animateStudyModeUnderlineTo(studyMode);
+  }, [studyMode, animateStudyModeUnderlineTo]);
+
   return (
     <View style={styles.studyRoot}>
       <View style={styles.studyTopRow}>
@@ -720,20 +789,41 @@ function StudyTab({
                 onPress={() => setStudyMode(tab.key)}
                 style={styles.studyModeTabButton}
               >
-                <Text style={isActive ? styles.studyModeActive : styles.studyModeText}>{tab.label}</Text>
+                <Text
+                  onLayout={(event) =>
+                    handleStudyModeTabTextLayout(tab.key, event.nativeEvent.layout.width)
+                  }
+                  style={
+                    isActive
+                      ? trainingPageConfig.typography.tabActive
+                      : trainingPageConfig.typography.tabInactive
+                  }
+                >
+                  {tab.label}
+                </Text>
+                {isActive ? (
+                  <Animated.View
+                    style={[
+                      styles.studyModeTabUnderline,
+                      { width: studyModeUnderlineWidthAnim },
+                    ]}
+                  />
+                ) : null}
               </Pressable>
             );
           })}
         </View>
       </View>
 
-      <View style={styles.studySearchBar}>
-        <Text style={styles.studySearchIcon}>Q</Text>
-        <Text style={styles.studySearchPlaceholder}>
-          {isTrainingMode ? trainingPageConfig.search.placeholder : '搜索'}
-        </Text>
-        <Image source={assets.mascotTiny} style={styles.studySearchMascot} resizeMode="contain" />
-      </View>
+      {!isTrainingMode ? (
+        <View style={styles.studySearchBar}>
+          <Image source={assets.studySearchIconImage} style={styles.studySearchIcon} resizeMode="contain" />
+          <Text style={styles.studySearchPlaceholder}>
+            {isTrainingMode ? trainingPageConfig.search.placeholder : '搜索'}
+          </Text>
+          <Image source={assets.mascotTiny} style={styles.studySearchMascot} resizeMode="contain" />
+        </View>
+      ) : null}
 
       {isTrainingMode ? (
         <TrainingStudyView />
@@ -773,14 +863,22 @@ function StudyTab({
               </View>
 
               <View style={styles.studyGoalRightPanel}>
-                <View style={styles.studyGoalExamTabs}>
-                  <View style={styles.studyGoalExamTabActive}>
+                <ImageBackground
+                  source={assets.studyGoalTabDivider}
+                  style={styles.studyGoalExamTabs}
+                  resizeMode="stretch"
+                >
+                  <ImageBackground
+                    source={assets.studyGoalTabActiveBg}
+                    style={styles.studyGoalExamTabActiveBg}
+                    resizeMode="stretch"
+                  >
                     <Text style={styles.studyGoalExamTabActiveText}>考试</Text>
-                  </View>
-                  <View style={styles.studyGoalExamTab}>
+                  </ImageBackground>
+                  <View style={styles.studyGoalExamTabInactiveBg}>
                     <Text style={styles.studyGoalExamTabText}>英语四级</Text>
                   </View>
-                </View>
+                </ImageBackground>
                 <Text style={styles.studyGoalCountdownLabel}>距离考研还有</Text>
                 <Text style={styles.studyGoalCountdownValue}>13</Text>
                 <Text style={styles.studyGoalCountdownUnit}>天</Text>
@@ -803,19 +901,28 @@ function StudyTab({
                   </Pressable>
                 )}
                 {showCheckinPopup && (
-                  <Modal transparent animationType="fade" visible={showCheckinPopup}>
+                  <Modal
+                    transparent
+                    animationType="fade"
+                    visible={showCheckinPopup}
+                    onRequestClose={() => undefined}
+                  >
                     <View style={styles.checkinPopupOverlay}>
                       <View style={styles.checkinPopupCard}>
-                        <View style={styles.checkinPopupIconWrap}>
-                          <Text style={styles.checkinPopupIcon}>✓</Text>
-                        </View>
-                        <Text style={styles.checkinPopupTitle}>打卡成功</Text>
-                        <Text style={styles.checkinPopupDesc}>今日打卡成功</Text>
+                        <Image
+                          source={assets.checkinPopupBg}
+                          style={styles.checkinPopupCardImage}
+                          resizeMode="contain"
+                        />
                         <Pressable
+                          style={styles.checkinPopupCloseButton}
+                          accessibilityRole="button"
+                          accessibilityLabel="关闭打卡弹窗"
                           onPress={() => setShowCheckinPopup(false)}
-                          style={styles.checkinPopupButton}
                         >
-                          <Text style={styles.checkinPopupButtonText}>知道了</Text>
+                          <View style={styles.checkinPopupCloseIconCircle}>
+                            <Text style={styles.checkinPopupCloseIconText}>✕</Text>
+                          </View>
                         </Pressable>
                       </View>
                     </View>
@@ -827,50 +934,47 @@ function StudyTab({
 
           <View style={styles.studyQuickActionRow}>
             {studyQuickActions.map((item) => {
-              const handler =
-                item.key === 'sync' ? onOpenOnboarding : item.key === 'course' ? onOpenMood : onOpenExamPlan;
+              if (item.key === 'sync' || item.key === 'course') {
+                const decorSource = item.key === 'sync' ? assets.studySyncDecor : assets.studyCourseDecor;
+                return (
+                  <View
+                    key={item.key}
+                    style={[styles.studyQuickActionCard, { backgroundColor: item.tone }]}
+                  >
+                    <Image source={decorSource} style={styles.studyQuickActionDecor} resizeMode="cover" />
+                    <Text style={styles.studyQuickActionTitle}>{item.title}</Text>
+                  </View>
+                );
+              }
 
-              return (
-                <Pressable
-                  key={item.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.accessibilityLabel}
-                  onPress={handler}
-                  style={[styles.studyQuickActionCard, { backgroundColor: item.tone }]}
-                >
-                  <Text style={styles.studyQuickActionTitle}>{item.title}</Text>
-                  <Image source={item.icon} style={styles.studyQuickActionIcon} resizeMode="contain" />
-                </Pressable>
-              );
+              if (item.key === 'guide') {
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.accessibilityLabel}
+                    onPress={onOpenExamPlan}
+                    style={[styles.studyQuickActionCard, { backgroundColor: item.tone }]}
+                  >
+                    <Image source={assets.studyGuideDecor} style={styles.studyQuickActionDecor} resizeMode="cover" />
+                    <Text style={styles.studyQuickActionTitle}>{item.title}</Text>
+                  </Pressable>
+                );
+              }
+
+              return null;
             })}
           </View>
 
           <View style={styles.studySectionHeader}>
-            <Text style={styles.studySectionTitle}>视频推荐</Text>
+            <View style={styles.studySectionTitleWrap}>
+              <Text style={styles.studySectionTitle}>视频推荐</Text>
+              <Image source={assets.studySectionRecommend} style={styles.studySectionRecommend} resizeMode="contain" />
+            </View>
             <Text style={styles.studySectionMore}>更多</Text>
           </View>
 
-          <View style={styles.studyVideoGrid}>
-            {videoCards.map((card, index) => (
-              <View
-                key={card.key}
-                style={[
-                  styles.studyVideoCard,
-                  index === 0 ? styles.studyVideoCardTallLeft : null,
-                  index === 1 ? styles.studyVideoCardTallRight : null,
-                  index > 1 ? styles.studyVideoCardShort : null,
-                ]}
-              >
-                <Image source={card.image} style={styles.studyVideoImage} resizeMode="cover" />
-                <Text style={styles.studyVideoTitle}>{card.title}</Text>
-                <Text style={styles.studyVideoSchool}>{card.note}</Text>
-                <View style={styles.studyVideoMetaRow}>
-                  <Text style={styles.studyVideoMetaText}>{card.stats}</Text>
-                  <Text style={styles.studyVideoMetaText}>{card.likes}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
+          <Image source={assets.studySectionRecommendLarge} style={styles.studySectionRecommendLarge} resizeMode="contain" />
 
           <Text style={styles.studyBlockTitle}>本周课程排行</Text>
           <ScrollView
@@ -881,19 +985,7 @@ function StudyTab({
           >
             {weeklyRankingCards.map((card) => (
               <View key={card.key} style={styles.studyRankingCard}>
-                <View style={styles.studyRankingHeader}>
-                  <Text style={styles.studyRankingBadge}>{card.badge}</Text>
-                  <Text style={styles.studyRankingMore}>更多</Text>
-                </View>
-                {card.items.map((item) => (
-                  <View key={item.key} style={styles.studyRankingItem}>
-                    <Image source={item.cover} style={styles.studyRankingCover} resizeMode="cover" />
-                    <View style={styles.studyRankingCopy}>
-                      <Text style={styles.studyRankingTitle}>{item.title}</Text>
-                      <Text style={styles.studyRankingNote}>{item.note}</Text>
-                    </View>
-                  </View>
-                ))}
+                <Image source={card.art} style={styles.studyRankingArt} resizeMode="cover" />
               </View>
             ))}
           </ScrollView>
@@ -910,152 +1002,210 @@ function StudyTab({
 }
 
 export function TrainingStudyView() {
-  const primaryCards = [
-    trainingPageConfig.featureCards.find((card) => card.key === 'subject-challenge'),
-    trainingPageConfig.featureCards.find((card) => card.key === 'points-ranking'),
-    trainingPageConfig.featureCards.find((card) => card.key === 'smart-paper'),
-    trainingPageConfig.featureCards.find((card) => card.key === 'mock-exam'),
-  ].filter(Boolean);
-
   const sprintCard = trainingPageConfig.secondaryCards.find((card) => card.key === 'training-sprint');
   const recommendationCard = trainingPageConfig.secondaryCards.find((card) => card.key === 'shop-recommendation');
 
   return (
     <View style={styles.trainingRoot}>
       <View style={styles.trainingFeatureCanvas}>
-        {primaryCards.map((card) => {
-          if (!card) {
-            return null;
-          }
-
-          const isSubject = card.key === 'subject-challenge';
-          const isRanking = card.key === 'points-ranking';
-          const isSmartPaper = card.key === 'smart-paper';
-          const isMockExam = card.key === 'mock-exam';
-
-          return (
-            <View
-              key={card.key}
-              testID={`training-card-${card.key}`}
-              style={[
-                styles.trainingFloatingCard,
-                isSubject ? styles.trainingCardSubject : null,
-                isRanking ? styles.trainingCardRanking : null,
-                isSmartPaper ? styles.trainingCardSmartPaper : null,
-                isMockExam ? styles.trainingCardMockExam : null,
-              ]}
-            >
-              {isSubject ? (
-                <>
-                  <Text style={styles.trainingSubjectTitle}>{card.title}</Text>
-                  <Text style={styles.trainingSubjectSubtitle}>AI根据近期做题为你推荐的闯关</Text>
-                  <View style={styles.trainingSubjectButton}>
-                    <Text style={styles.trainingSubjectButtonText}>进入</Text>
-                  </View>
-                </>
-              ) : null}
-
-              {isRanking ? (
-                <>
-                  <Image source={assets.mascotMedal} style={styles.trainingRankingMascot} resizeMode="contain" />
-                  <Text style={styles.trainingRankingTitle}>{card.title}</Text>
-                  <View style={styles.trainingRankingCloud} />
-                </>
-              ) : null}
-
-              {isSmartPaper ? (
-                <>
-                  <Image source={trainingAssetMap[card.assetKey]} style={styles.trainingSmartPaperIcon} resizeMode="contain" />
-                  <Text style={styles.trainingSmartPaperTitle}>{card.title}</Text>
-                </>
-              ) : null}
-
-              {isMockExam ? (
-                <>
-                  <Text style={styles.trainingMockExamSubtitle}>考试真题训练，智能模拟测试</Text>
-                  <View style={styles.trainingMockExamButton}>
-                    <Text style={styles.trainingMockExamButtonText}>开始</Text>
-                  </View>
-                  <Text style={styles.trainingMockExamTitle}>真题模拟</Text>
-                </>
-              ) : null}
+        <Image
+          source={trainingAssetMap['trophyDecoration' as keyof typeof trainingAssetMap]}
+          style={styles.trainingTrophyDecoration}
+          resizeMode="contain"
+        />
+        <View
+          testID="training-card-subject-challenge"
+          style={[styles.trainingFloatingCard, styles.trainingCardSubject]}
+        >
+          <Image
+            source={trainingAssetMap['subjectChallengeBackground' as keyof typeof trainingAssetMap]}
+            style={styles.trainingCardSubjectBackground}
+            resizeMode="cover"
+          />
+          <View style={styles.trainingCardContent}>
+            <Image
+              source={trainingAssetMap['subjectChallengeTitle' as keyof typeof trainingAssetMap]}
+              style={styles.trainingCardSubjectTitleImage}
+              resizeMode="contain"
+            />
+            <View style={styles.trainingCardDescriptionGroup}>
+              <Text style={styles.trainingCardDescription} numberOfLines={2}>AI根据近期做题为你推荐的闯关</Text>
+              <LinearGradient
+                colors={['#CAEAFE', '#E5F4FE']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.trainingCardButton}
+              >
+                <Text style={styles.trainingCardButtonText}>进入</Text>
+              </LinearGradient>
             </View>
-          );
-        })}
+          </View>
+        </View>
+        <View
+          testID="training-card-smart-paper"
+          style={[styles.trainingFloatingCard, styles.trainingCardSmartPaper]}
+        >
+          <Image
+            source={trainingAssetMap['smartPaperBackground' as keyof typeof trainingAssetMap]}
+            style={styles.trainingCardSmartPaperBackground}
+            resizeMode="cover"
+          />
+          <Image
+            source={trainingAssetMap['smartPaperTitle' as keyof typeof trainingAssetMap]}
+            style={styles.trainingCardSmartPaperTitleImage}
+            resizeMode="contain"
+          />
+        </View>
+        <View
+          testID="training-card-points-ranking"
+          style={[styles.trainingFloatingCard, styles.trainingCardRanking]}
+        >
+          <Image
+            source={trainingAssetMap['pointsRankingBackground' as keyof typeof trainingAssetMap]}
+            style={styles.trainingCardRankingBackground}
+            resizeMode="cover"
+          />
+          <Image
+            source={trainingAssetMap['pointsRankingTitle' as keyof typeof trainingAssetMap]}
+            style={styles.trainingCardRankingTitleImage}
+            resizeMode="contain"
+          />
+        </View>
+        <View
+          testID="training-card-mock-exam"
+          style={[styles.trainingFloatingCard, styles.trainingCardMockExam]}
+        >
+          <Image
+            source={trainingAssetMap['mockExamBackground' as keyof typeof trainingAssetMap]}
+            style={styles.trainingCardMockExamBackground}
+            resizeMode="cover"
+          />
+          <View style={styles.trainingCardContent}>
+            <Image
+              source={trainingAssetMap['mockExamTitle' as keyof typeof trainingAssetMap]}
+              style={styles.trainingCardMockExamTitleImage}
+              resizeMode="contain"
+            />
+            <View style={styles.trainingCardDescriptionGroup}>
+              <Text style={[styles.trainingCardDescription, styles.trainingCardMockExamDescription]} numberOfLines={2}>考试真题训练，智能模拟测试</Text>
+              <LinearGradient
+                colors={['#FFE7CD', '#FFF3E5']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.trainingCardButton}
+              >
+                <Text style={styles.trainingCardButtonText}>开始</Text>
+              </LinearGradient>
+            </View>
+          </View>
+        </View>
       </View>
 
-      <View style={styles.trainingBanner}>
+      <View style={styles.trainingBanner} testID="training-banner-12-325">
+        <Image
+          source={trainingAssetMap[trainingPageConfig.banner.backgroundAssetKey]}
+          style={styles.trainingBannerBackground}
+          resizeMode="cover"
+        />
+        <Image
+          source={trainingAssetMap['bannerDecorationRight' as keyof typeof trainingAssetMap]}
+          style={styles.trainingBannerDecorationTopRight}
+          resizeMode="contain"
+        />
+        <Image
+          source={trainingAssetMap['bannerDecoration' as keyof typeof trainingAssetMap]}
+          style={styles.trainingBannerDecorationBottomLeft}
+          resizeMode="contain"
+        />
         <View style={styles.trainingBannerCopy}>
-          <Text style={styles.trainingBannerEyebrow}>{trainingPageConfig.banner.eyebrow}</Text>
-          <Text style={styles.trainingBannerTitle}>{trainingPageConfig.banner.title}</Text>
+          <Text style={styles.trainingBannerTitle} numberOfLines={1}>{trainingPageConfig.banner.title}</Text>
           <Text style={styles.trainingBannerDescription}>{trainingPageConfig.banner.description}</Text>
           <View style={styles.trainingBannerButton}>
             <Text style={styles.trainingBannerButtonText}>{trainingPageConfig.banner.ctaText}</Text>
           </View>
         </View>
-        <View style={styles.trainingBannerVisual}>
-          <Image
-            source={trainingAssetMap[trainingPageConfig.banner.decorationAssetKey]}
-            style={styles.trainingBannerDecoration}
-            resizeMode="contain"
-          />
-          <Image
-            source={trainingAssetMap[trainingPageConfig.banner.assetKey]}
-            style={styles.trainingBannerMascot}
-            resizeMode="contain"
-          />
-        </View>
+        <Image
+          source={trainingAssetMap[trainingPageConfig.banner.assetKey]}
+          style={styles.trainingBannerMascot}
+          resizeMode="contain"
+        />
       </View>
 
       <View style={styles.trainingSecondaryRow}>
         {sprintCard ? (
           <View
+            testID="training-card-sprint"
             style={[
               styles.trainingSecondaryCard,
               {
-                backgroundColor: '#DDF0BA',
                 width: sprintCard.layout.width,
                 minHeight: sprintCard.layout.height,
               },
             ]}
           >
-            <Text style={styles.trainingSecondaryAccentTitle}>{sprintCard.title}</Text>
-            <Text style={styles.trainingSecondaryAccentSubtitle}>{sprintCard.subtitle}</Text>
-            <View style={[styles.trainingSecondaryActionChip, styles.trainingSecondaryActionChipGreen]}>
+            <Image
+              source={trainingAssetMap['sprintCardBackground' as keyof typeof trainingAssetMap]}
+              style={styles.trainingSecondaryCardBackground}
+              resizeMode="cover"
+            />
+            <Image source={assets.trainingSprintSticker} style={styles.trainingSprintSticker} resizeMode="contain" />
+            <Image
+              source={trainingAssetMap['sprintTitle' as keyof typeof trainingAssetMap]}
+              style={styles.trainingSecondaryTitleImage}
+              resizeMode="contain"
+            />
+            <LinearGradient
+              colors={['#D5E89A', '#A7C84F']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.trainingSecondaryActionChip}
+            >
               <Text style={styles.trainingSecondaryActionChipText}>开始</Text>
-            </View>
-            <Image source={trainingAssetMap[sprintCard.assetKey]} style={styles.trainingSecondaryIcon} resizeMode="contain" />
+            </LinearGradient>
           </View>
         ) : null}
         {recommendationCard ? (
           <View
+            testID="training-card-summary"
             style={[
               styles.trainingSecondaryCard,
               styles.trainingSecondaryRecommendationCard,
               {
-                backgroundColor: '#F8E0C5',
                 width: recommendationCard.layout.width,
                 minHeight: recommendationCard.layout.height,
               },
             ]}
           >
-            <Text style={[styles.trainingSecondaryAccentTitle, styles.trainingSecondaryRecommendationTitle]}>归纳推荐</Text>
-            <Text style={[styles.trainingSecondaryAccentSubtitle, styles.trainingSecondaryRecommendationSubtitle]}>
-              精选归纳与重点整理
-            </Text>
-            <View style={[styles.trainingSecondaryActionChip, styles.trainingSecondaryActionChipOrange]}>
+            <Image
+              source={trainingAssetMap['summaryCardBackground' as keyof typeof trainingAssetMap]}
+              style={styles.trainingSecondaryCardBackground}
+              resizeMode="cover"
+            />
+            <Image source={assets.trainingSummarySticker} style={styles.trainingSprintSticker} resizeMode="contain" />
+            <Image
+              source={trainingAssetMap['summaryTitle' as keyof typeof trainingAssetMap]}
+              style={styles.trainingSecondaryTitleImage}
+              resizeMode="contain"
+            />
+            <LinearGradient
+              colors={['#F8C595', '#F1A05A']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.trainingSecondaryActionChip}
+            >
               <Text style={styles.trainingSecondaryActionChipText}>查看</Text>
-            </View>
-            <Image source={trainingAssetMap[recommendationCard.assetKey]} style={styles.trainingSecondaryIcon} resizeMode="contain" />
+            </LinearGradient>
           </View>
         ) : null}
       </View>
 
-      <View style={styles.trainingRecordsCard}>
+      <View style={styles.trainingRecordsSection}>
         <Text style={styles.trainingRecordsTitle}>{trainingPageConfig.records.title}</Text>
         {trainingPageConfig.records.items.map((item) => (
           <View key={item.key} style={styles.trainingRecordItem}>
-            <Image source={trainingAssetMap[item.avatarAssetKey]} style={styles.trainingRecordAvatar} resizeMode="contain" />
+            <View style={[styles.trainingRecordAvatarBg, { backgroundColor: item.avatarBackground }]}>
+              <Image source={trainingAssetMap[item.avatarAssetKey]} style={styles.trainingRecordAvatar} resizeMode="cover" />
+            </View>
             <View style={styles.trainingRecordBody}>
               <Text style={styles.trainingRecordName}>{item.name}</Text>
               <Text style={styles.trainingRecordText}>{item.text}</Text>
@@ -1067,91 +1217,77 @@ export function TrainingStudyView() {
   );
 }
 
-function PlanTab() {
+function PlanTab({ onOpenExamPlanForm, onOpenMoodPicker, moodEcho }: { onOpenExamPlanForm?: () => void; onOpenMoodPicker?: () => void; moodEcho?: { moodKey: MoodPickerKey; text: string } | null }) {
   const isTestEnvironment = process.env.NODE_ENV === 'test';
   const [planMode, setPlanMode] = useState<PlanSecondaryMode>('ai-path');
-  const openMoodPicker = () => {
-    setPlanMode('mood-picker');
-  };
-  const [isMoodConfirmModalVisible, setIsMoodConfirmModalVisible] = useState(false);
-  const [currentMoodIndex, setCurrentMoodIndex] = useState(0);
-  const [confirmedMoodKey, setConfirmedMoodKey] = useState<string | null>(null);
-  const [echoSlideIndex, setEchoSlideIndex] = useState(0);
 
+  // AI路径规划 / 目标设定 标题下方装饰黑线：宽度跟随选中文字
+  const planSecondaryTabWidthsRef = useRef<Record<PlanSecondaryMode, number>>({
+    'ai-path': 0,
+    'target-setting': 0,
+  });
+  const planSecondaryTabUnderlineAnim = useRef(new Animated.Value(0)).current;
+  const animatePlanSecondaryUnderlineTo = useCallback(
+    (key: PlanSecondaryMode) => {
+      const width = planSecondaryTabWidthsRef.current[key] ?? 0;
+      Animated.timing(planSecondaryTabUnderlineAnim, {
+        toValue: width,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    },
+    [planSecondaryTabUnderlineAnim],
+  );
+  const handlePlanSecondaryTabTextLayout = useCallback(
+    (key: PlanSecondaryMode, width: number) => {
+      const prev = planSecondaryTabWidthsRef.current[key];
+      if (prev === width) {
+        return;
+      }
+      planSecondaryTabWidthsRef.current[key] = width;
+      if (key === planMode) {
+        animatePlanSecondaryUnderlineTo(key);
+      }
+    },
+    [planMode, animatePlanSecondaryUnderlineTo],
+  );
   useEffect(() => {
-    if (planMode === 'ai-path' && confirmedMoodKey) {
-      const timer = setInterval(() => {
-        setEchoSlideIndex((prev) => (prev === 0 ? 1 : 0));
-      }, 2600);
-      return () => clearInterval(timer);
-    }
-  }, [planMode, confirmedMoodKey]);
-
-  const closeMoodPicker = () => {
-    setPlanMode('ai-path');
+    animatePlanSecondaryUnderlineTo(planMode);
+  }, [planMode, animatePlanSecondaryUnderlineTo]);
+  // 跳转到全新设计的心情选择页面
+  const openMoodPicker = () => {
+    onOpenMoodPicker?.();
   };
+  const [confirmedMoodKey, setConfirmedMoodKey] = useState<MoodPickerKey>('happy');
+
+  // 同步来自 MoodPickerScreen 的选择：更新 confirmedMoodKey + moodCopyByKey
+  useEffect(() => {
+    if (moodEcho) {
+      setConfirmedMoodKey(moodEcho.moodKey);
+      setMoodCopyByKey((prev) => ({
+        ...prev,
+        [moodEcho.moodKey]: moodEcho.text,
+      }));
+    }
+  }, [moodEcho]);
+
   const [activeIndex, setActiveIndex] = useState(1);
   const [previousIndex, setPreviousIndex] = useState(1);
-  const [activeQuoteIndex, setActiveQuoteIndex] = useState(0);
   const [isShortGoalExpanded, setIsShortGoalExpanded] = useState(false);
   const [isLongGoalExpanded, setIsLongGoalExpanded] = useState(false);
   const [moodCopyByKey, setMoodCopyByKey] = useState<Record<MoodPickerKey, string>>({
-    happy: moodPickerPages[0].defaultCopy,
-    worry: moodPickerPages[1].defaultCopy,
-    tired: moodPickerPages[2].defaultCopy,
-    calm: moodPickerPages[3].defaultCopy,
+    happy: '保持这份快乐，让它像涟漪一样传递给更多人吧~',
+    worry: '烦恼像云朵，看着很大却终会飘散。深呼吸，我们一步步拆解它！',
+    tired: '辛苦的你像充电中的手机，需要暂停才能满格复活',
+    calm: '没关系的，我在这里陪你慢慢等乌云过去。',
   });
-  const activeQuote = targetSettingQuotes[activeQuoteIndex];
   const dragX = useRef(new Animated.Value(0)).current;
   const transitionProgress = useRef(new Animated.Value(1)).current;
-  const quoteFlipProgress = useRef(new Animated.Value(0)).current;
   const shortGoalProgress = useRef(new Animated.Value(0)).current;
   const longGoalProgress = useRef(new Animated.Value(0)).current;
   const autoplayRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const activeIndexRef = useRef(1);
-  const activeQuoteIndexRef = useRef(0);
-  const isQuoteAnimatingRef = useRef(false);
-  const getWrappedQuoteIndex = (nextIndex: number) => (nextIndex + targetSettingQuotes.length) % targetSettingQuotes.length;
-  const rotateQuoteBy = (step: 1 | -1) => {
-    if (isQuoteAnimatingRef.current) {
-      return;
-    }
-
-    const nextIndex = getWrappedQuoteIndex(activeQuoteIndexRef.current + step);
-
-    if (nextIndex === activeQuoteIndexRef.current) {
-      return;
-    }
-
-    if (isTestEnvironment) {
-      setActiveQuoteIndex(nextIndex);
-      return;
-    }
-
-    isQuoteAnimatingRef.current = true;
-    quoteFlipProgress.stopAnimation();
-    quoteFlipProgress.setValue(0);
-
-    Animated.sequence([
-      Animated.timing(quoteFlipProgress, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(quoteFlipProgress, {
-        toValue: 0,
-        duration: 0,
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) {
-        setActiveQuoteIndex(nextIndex);
-      }
-
-      isQuoteAnimatingRef.current = false;
-    });
-  };
 
   const restartAutoplay = () => {
     if (autoplayRef.current) {
@@ -1236,10 +1372,6 @@ function PlanTab() {
   }, [activeIndex]);
 
   useEffect(() => {
-    activeQuoteIndexRef.current = activeQuoteIndex;
-  }, [activeQuoteIndex]);
-
-  useEffect(() => {
     if (isTestEnvironment) {
       return;
     }
@@ -1271,12 +1403,11 @@ function PlanTab() {
         clearInterval(autoplayRef.current);
       }
       transitionProgress.stopAnimation();
-      quoteFlipProgress.stopAnimation();
       dragX.stopAnimation();
       shortGoalProgress.stopAnimation();
       longGoalProgress.stopAnimation();
     },
-    [dragX, transitionProgress, quoteFlipProgress, shortGoalProgress, longGoalProgress],
+    [dragX, transitionProgress, shortGoalProgress, longGoalProgress],
   );
 
   const panResponder = useMemo(
@@ -1334,47 +1465,6 @@ function PlanTab() {
       });
   const shortGoalDetailOpacity = isTestEnvironment ? (isShortGoalExpanded ? 1 : 0) : shortGoalProgress;
   const longGoalDetailOpacity = isTestEnvironment ? (isLongGoalExpanded ? 1 : 0) : longGoalProgress;
-  const quoteTopOpacity = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.14],
-  });
-  const quoteTopRotateX = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '-22deg'],
-  });
-  const quoteTopTranslateY = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -30],
-  });
-  const quoteTopScale = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.88],
-  });
-  const quoteSecondOpacity = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.9, 0.98],
-  });
-  const quoteSecondTranslateY = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [14, -2],
-  });
-  const quoteSecondScale = quoteFlipProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.94, 0.99],
-  });
-  const renderQuotePaperLines = (testID: string) => (
-    <View testID={testID} pointerEvents="none" style={styles.planQuotePaperLines}>
-      <View style={styles.planQuotePaperLine} />
-      <View style={styles.planQuotePaperLine} />
-      <View style={styles.planQuotePaperLine} />
-    </View>
-  );
-  const updateMoodCopy = (key: MoodPickerKey, value: string) => {
-    setMoodCopyByKey((current) => ({
-      ...current,
-      [key]: value,
-    }));
-  };
 
   return (
     <View style={styles.planRoot}>
@@ -1383,74 +1473,75 @@ function PlanTab() {
           accessibilityRole="button"
           accessibilityLabel="切换到AI路径规划内容"
           onPress={() => setPlanMode('ai-path')}
-          style={planMode === 'ai-path' ? styles.planSecondaryTabActive : styles.planSecondaryTabIdle}
+          style={planMode === 'ai-path' ? undefined : styles.planSecondaryTabIdle}
         >
-          <Text style={planMode === 'ai-path' ? styles.planSecondaryTabActiveText : styles.planSecondaryTabIdleText}>
+          <Text
+            onLayout={(event) =>
+              handlePlanSecondaryTabTextLayout('ai-path', event.nativeEvent.layout.width)
+            }
+            style={planMode === 'ai-path' ? styles.planSecondaryTabActiveText : styles.planSecondaryTabIdleText}
+          >
             AI路径规划
           </Text>
-          {planMode === 'ai-path' ? <View style={styles.planSecondaryTabUnderline} /> : null}
+          {planMode === 'ai-path' ? (
+            <Animated.View
+              style={[
+                styles.planSecondaryTabUnderline,
+                { width: planSecondaryTabUnderlineAnim },
+              ]}
+            />
+          ) : null}
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="切换到目标设定内容"
           onPress={() => setPlanMode('target-setting')}
-          style={planMode === 'target-setting' ? styles.planSecondaryTabActive : styles.planSecondaryTabIdle}
+          style={planMode === 'target-setting' ? undefined : styles.planSecondaryTabIdle}
         >
-          <Text style={planMode === 'target-setting' ? styles.planSecondaryTabActiveText : styles.planSecondaryTabIdleText}>
+          <Text
+            onLayout={(event) =>
+              handlePlanSecondaryTabTextLayout('target-setting', event.nativeEvent.layout.width)
+            }
+            style={planMode === 'target-setting' ? styles.planSecondaryTabActiveText : styles.planSecondaryTabIdleText}
+          >
             目标设定
           </Text>
-          {planMode === 'target-setting' ? <View style={styles.planSecondaryTabUnderline} /> : null}
+          {planMode === 'target-setting' ? (
+            <Animated.View
+              style={[
+                styles.planSecondaryTabUnderline,
+                { width: planSecondaryTabUnderlineAnim },
+              ]}
+            />
+          ) : null}
         </Pressable>
       </View>
 
       {planMode === 'ai-path' ? (
         <>
-          <View style={styles.planIllustrationCard}>
-            <View style={styles.planIllustrationSky} />
-            <View style={styles.planIllustrationDesk} />
-            <View style={styles.planLampBase} />
-            <View style={styles.planLaptopBody}>
-              <View style={styles.planLaptopScreen}>
-                <View style={styles.planLaptopHeart} />
-              </View>
-            </View>
-            <View style={styles.planSun}>
-              <View style={styles.planSunCore} />
-            </View>
-            <Image source={assets.mascotMain} style={styles.planElephantHero} resizeMode="contain" />
-            <View style={styles.planCupStack}>
-              <View style={styles.planCupTop} />
-              <View style={styles.planCupBottom} />
-            </View>
-            
-          </View>
-
-          <View style={styles.planSwitchRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="打开今日心情页" onPress={openMoodPicker} style={styles.planSwitchButton}>
-              <Text style={styles.planSwitchButtonText}>换一换</Text>
-            </Pressable>
-          </View>
-
           {confirmedMoodKey && (
             <View style={styles.planMoodEchoContainer}>
-              <View style={styles.planMoodEchoCard}>
-                <Image 
-                  source={moodEchoAssets[confirmedMoodKey as keyof typeof moodEchoAssets][echoSlideIndex]} 
-                  style={styles.planMoodEchoImage} 
-                  resizeMode="contain" 
-                  testID="plan-mood-echo-image"
-                />
-                <View style={styles.planMoodEchoIndicatorContainer}>
-                  <Text style={styles.planMoodEchoIndicatorText} testID="plan-mood-echo-indicator">
-                    {`${echoSlideIndex + 1}/2`}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.planMoodEchoNote} testID="plan-mood-echo-note">
-                {moodCopyByKey[confirmedMoodKey as keyof typeof moodCopyByKey]}
-              </Text>
+              <MoodEchoCard
+                moodKey={confirmedMoodKey}
+                userText={moodCopyByKey[confirmedMoodKey]}
+              />
             </View>
           )}
+
+          <View style={styles.planSwitchRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开今日心情页"
+              onPress={openMoodPicker}
+              style={styles.planSwitchButton}
+            >
+              <Image
+                source={assets.planSwitchButton}
+                style={styles.planSwitchButtonImage}
+                resizeMode="contain"
+              />
+            </Pressable>
+          </View>
 
           <Text style={styles.planRecommendationHeading}>学习推荐</Text>
 
@@ -1460,7 +1551,13 @@ function PlanTab() {
               const layoutState = getPlanCardLayoutState(index, activeIndex, planRecommendationCards.length);
               const isCenter = layoutState === 'center';
               const cardPressHandler =
-                layoutState === 'left' ? showPreviousCard : layoutState === 'right' ? showNextCard : undefined;
+                layoutState === 'left'
+                  ? showPreviousCard
+                  : layoutState === 'right'
+                  ? showNextCard
+                  : isCenter && card.key === 'exam'
+                  ? onOpenExamPlanForm
+                  : undefined;
               const previousMotion = PLAN_CARD_MOTION[previousLayoutState];
               const nextMotion = PLAN_CARD_MOTION[layoutState];
               const animatedTranslateX = transitionProgress.interpolate({
@@ -1518,110 +1615,80 @@ function PlanTab() {
                     onPress={cardPressHandler}
                     style={styles.planRecommendationCardPressable}
                   >
-                    <View style={[styles.planRecommendationGlow, { backgroundColor: card.tone[1] }]} />
-                    <View style={styles.planRecommendationBadgeRow}>
-                      <View style={styles.planRecommendationDotRed} />
-                      <View style={styles.planRecommendationDotOrange} />
-                    </View>
-                    <Text style={styles.planRecommendationTitle}>{card.title}</Text>
-                    <Image source={assets.mascotMain} style={styles.planRecommendationMascot} resizeMode="contain" />
-                    <Text numberOfLines={isCenter ? 3 : 2} style={styles.planRecommendationDescription}>
-                      {card.description}
-                    </Text>
+                    {card.key === 'study' ? (
+                      <Image source={assets.planRecommendationStudyBg} style={styles.planRecommendationStudyBg} resizeMode="cover" />
+                    ) : card.key === 'knowledge' ? (
+                      <Image source={assets.planRecommendationKnowledgeBg} style={styles.planRecommendationKnowledgeBg} resizeMode="cover" />
+                    ) : (
+                      <Image source={assets.planRecommendationExamBg} style={styles.planRecommendationExamBg} resizeMode="cover" />
+                    )}
                   </Pressable>
                 </Animated.View>
               );
             })}
           </View>
         </>
-      ) : planMode === 'mood-picker' ? (
-        <View style={styles.planMoodPickerRoot}>
-          <View style={styles.planMoodPickerHeader}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="返回AI路径规划页"
-              onPress={closeMoodPicker}
-              style={styles.planMoodPickerBackButton}
-            >
-              <Text style={styles.planMoodPickerBackButtonText}>返回</Text>
-            </Pressable>
-            <View style={styles.planMoodPickerTitleBlock}>
-              <Text style={styles.planMoodPickerTitle}>今日心情</Text>
-              <Text style={styles.planMoodPickerTitleEn}>Mood Today</Text>
-            </View>
-          </View>
-          <ScrollView
-            testID="plan-mood-pager"
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            contentContainerStyle={styles.planMoodPagerContent}
-            style={styles.planMoodPager}
-            onMomentumScrollEnd={(e) => {
-              const contentOffsetX = e.nativeEvent.contentOffset.x;
-              const viewWidth = e.nativeEvent.layoutMeasurement.width;
-              const newIndex = Math.round(contentOffsetX / viewWidth);
-              setCurrentMoodIndex(newIndex);
-            }}
-          >
-            {moodPickerPages.map((page) => (
-              <View key={page.key} testID={`plan-mood-screen-${page.key}`} style={styles.planMoodPickerCard}>
-                <View style={styles.planMoodSlideArtwork}>
-                  <Image source={page.ellipse} style={styles.planMoodSlideEllipse} resizeMode="contain" />
-                  <Image source={page.character} style={styles.planMoodSlideCharacter} resizeMode="contain" />
-                </View>
-                <View style={styles.planMoodSlideTitleBlock}>
-                  <Text style={styles.planMoodSlideTitle}>{page.title}</Text>
-                  <Text style={styles.planMoodSlideSubtitle}>{page.titleEn}</Text>
-                </View>
-                <TextInput
-                  testID={`plan-mood-input-${page.key}`}
-                  accessibilityLabel={`编辑${page.title}心情文案`}
-                  multiline
-                  placeholder="写下你现在的感受"
-                  placeholderTextColor="#AD937C"
-                  style={styles.planMoodInput}
-                  value={moodCopyByKey[page.key]}
-                  onChangeText={(value) => updateMoodCopy(page.key, value)}
-                />
-              </View>
-            ))}
-          </ScrollView>
-          <Pressable 
-            accessibilityRole="button" 
-            accessibilityLabel="确定今日心情" 
-            style={styles.planMoodConfirmButton}
-            onPress={() => setIsMoodConfirmModalVisible(true)}
-          >
-            <Text style={styles.planMoodConfirmButtonText}>确定</Text>
-          </Pressable>
-        </View>
       ) : (
         <View style={styles.planTargetSettingRoot}>
           <View style={styles.planTargetSettingHero}>
+            <Image
+              testID="plan-target-decor-left"
+              source={assets.planTargetDecorLeft}
+              style={styles.planTargetDecorLeft}
+              resizeMode="contain"
+            />
             <Image source={assets.mascotMain} style={styles.planTargetSettingMascot} resizeMode="contain" />
-            <View style={styles.planTargetSettingCopy}>
-              <Text style={styles.planTargetSettingGreeting}>Hi，Jessica</Text>
-              <Text style={styles.planTargetSettingSubtitle}>快来设定你的目标</Text>
-              <Text style={styles.planTargetSettingDescription}>把它拆解成每月可执行的计划</Text>
-            </View>
+            <Image
+              testID="plan-target-header-image"
+              source={assets.planTargetHeaderImage}
+              style={styles.planTargetHeaderImage}
+              resizeMode="contain"
+            />
+            <Image
+              testID="plan-target-decor-right"
+              source={assets.planTargetDecorRight}
+              style={styles.planTargetDecorRight}
+              resizeMode="contain"
+            />
           </View>
 
           <View style={styles.planTargetSettingCard}>
+            <Image
+              source={assets.planTargetCardBg}
+              style={styles.planTargetSettingCardBackground}
+              resizeMode="cover"
+            />
             <Text style={styles.planTargetSettingCardTitle}>小汪根据你的选择为你定制了个性化目标</Text>
 
             <View style={styles.planTargetGoalItem}>
-              <Text style={styles.planTargetGoalLabel}>短期目标</Text>
+              <Image
+                testID="plan-target-short-goal-label"
+                source={assets.planTargetShortGoalLabel}
+                style={styles.planTargetGoalLabel}
+                resizeMode="contain"
+              />
               <View style={styles.planTargetGoalRow}>
-                <Text style={styles.planTargetGoalValue}>考试</Text>
+                <View style={styles.planTargetGoalValueWrap}>
+                  <Image
+                    source={assets.planTargetGoalIcon}
+                    style={styles.planTargetGoalIcon}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.planTargetGoalValue}>考试</Text>
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={isShortGoalExpanded ? '收起短期目标详情' : '查看短期目标详情'}
                   onPress={() => setIsShortGoalExpanded((current) => !current)}
                   style={styles.planTargetGoalAction}
+                  hitSlop={8}
                 >
                   <Text style={styles.planTargetGoalActionText}>{isShortGoalExpanded ? '收起' : '查看详情'}</Text>
+                  <Image
+                    source={isShortGoalExpanded ? assets.planTargetArrowExpanded : assets.planTargetArrowCollapsed}
+                    style={styles.planTargetGoalArrow}
+                    resizeMode="contain"
+                  />
                 </Pressable>
               </View>
               <Animated.View
@@ -1636,13 +1703,34 @@ function PlanTab() {
               >
                 {isShortGoalExpanded ? (
                   <View style={styles.planTargetGoalDetails}>
-                    <View testID="short-goal-divider" style={styles.planTargetGoalDivider} />
+                    <Image
+                      testID="short-goal-divider"
+                      source={assets.planTargetDividerLine}
+                      style={styles.planTargetGoalDivider}
+                      resizeMode="stretch"
+                    />
                     <View style={styles.planTargetGoalDetailRow}>
-                      <Text style={styles.planTargetGoalDetailLabel}>时间段</Text>
+                      <View style={styles.planTargetGoalDetailLabelRow}>
+                        <Image
+                          testID="short-goal-time-icon"
+                          source={assets.planTargetTimeIcon}
+                          style={styles.planTargetGoalDetailLabelIcon}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.planTargetGoalDetailLabel}>时间段</Text>
+                      </View>
                       <Text style={styles.planTargetGoalDetailValue}>当天</Text>
                     </View>
                     <View style={styles.planTargetGoalDetailRow}>
-                      <Text style={styles.planTargetGoalDetailLabel}>行动</Text>
+                      <View style={styles.planTargetGoalActionLabel}>
+                        <Image
+                          testID="plan-target-action-icon"
+                          source={assets.planTargetActionIcon}
+                          style={styles.planTargetGoalActionIcon}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.planTargetGoalDetailLabel}>行动</Text>
+                      </View>
                       <View style={styles.planTargetGoalActionList}>
                         <Text style={styles.planTargetGoalActionLine}>1.背完所有四级单词</Text>
                         <Text style={styles.planTargetGoalActionLine}>2.刷10套四级模拟试卷</Text>
@@ -1654,16 +1742,34 @@ function PlanTab() {
             </View>
 
             <View style={styles.planTargetGoalItem}>
-              <Text style={styles.planTargetGoalLabel}>长期目标</Text>
+              <Image
+                testID="plan-target-long-goal-label"
+                source={assets.planTargetLongGoalLabel}
+                style={styles.planTargetGoalLabel}
+                resizeMode="contain"
+              />
               <View style={styles.planTargetGoalRow}>
-                <Text style={styles.planTargetGoalValue}>英语四级</Text>
+                <View style={styles.planTargetGoalValueWrap}>
+                  <Image
+                    source={assets.planTargetGoalIcon}
+                    style={styles.planTargetGoalIcon}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.planTargetGoalValue}>英语四级</Text>
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={isLongGoalExpanded ? '收起长期目标详情' : '查看长期目标详情'}
                   onPress={() => setIsLongGoalExpanded((current) => !current)}
                   style={styles.planTargetGoalAction}
+                  hitSlop={8}
                 >
                   <Text style={styles.planTargetGoalActionText}>{isLongGoalExpanded ? '收起' : '查看详情'}</Text>
+                  <Image
+                    source={isLongGoalExpanded ? assets.planTargetArrowExpanded : assets.planTargetArrowCollapsed}
+                    style={styles.planTargetGoalArrow}
+                    resizeMode="contain"
+                  />
                 </Pressable>
               </View>
               <Animated.View
@@ -1678,13 +1784,34 @@ function PlanTab() {
               >
                 {isLongGoalExpanded ? (
                   <View style={styles.planTargetGoalDetails}>
-                    <View testID="long-goal-divider" style={styles.planTargetGoalDivider} />
+                    <Image
+                      testID="long-goal-divider"
+                      source={assets.planTargetDividerLine}
+                      style={styles.planTargetGoalDivider}
+                      resizeMode="stretch"
+                    />
                     <View style={styles.planTargetGoalDetailRow}>
-                      <Text style={styles.planTargetGoalDetailLabel}>时间段</Text>
+                      <View style={styles.planTargetGoalDetailLabelRow}>
+                        <Image
+                          testID="long-goal-time-icon"
+                          source={assets.planTargetTimeIcon}
+                          style={styles.planTargetGoalDetailLabelIcon}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.planTargetGoalDetailLabel}>时间段</Text>
+                      </View>
                       <Text style={styles.planTargetGoalDetailValue}>200天</Text>
                     </View>
                     <View style={styles.planTargetGoalDetailRow}>
-                      <Text style={styles.planTargetGoalDetailLabel}>行动</Text>
+                      <View style={styles.planTargetGoalActionLabel}>
+                        <Image
+                          testID="plan-target-action-icon"
+                          source={assets.planTargetActionIcon}
+                          style={styles.planTargetGoalActionIcon}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.planTargetGoalDetailLabel}>行动</Text>
+                      </View>
                       <View style={styles.planTargetGoalActionList}>
                         <Text style={styles.planTargetGoalActionLine}>1.背完所有四级单词</Text>
                         <Text style={styles.planTargetGoalActionLine}>2.刷10套四级模拟试卷</Text>
@@ -1696,148 +1823,232 @@ function PlanTab() {
             </View>
 
             <Pressable accessibilityRole="button" accessibilityLabel="修改当前目标" style={styles.planTargetSettingButton}>
-              <Text style={styles.planTargetSettingButtonText}>修改当前目标</Text>
+              <Image
+                source={assets.planTargetEditButton}
+                style={styles.planTargetSettingButtonImage}
+                resizeMode="stretch"
+              />
             </Pressable>
           </View>
 
-          <View style={styles.planQuoteStackShell}>
-            <View
-              testID="quote-card-back-4"
-              style={[styles.planQuoteStackCard, styles.planQuotePaperCard, styles.planQuoteStackCardBackFourth]}
-            />
-            <View
-              testID="quote-card-back-3"
-              style={[styles.planQuoteStackCard, styles.planQuotePaperCard, styles.planQuoteStackCardBackThird]}
-            />
-            <View
-              testID="quote-card-back-2"
-              style={[styles.planQuoteStackCard, styles.planQuotePaperCard, styles.planQuoteStackCardBackFar]}
-            />
-            <Animated.View
-              testID="quote-card-back-1"
-              style={[
-                styles.planQuoteStackCard,
-                styles.planQuotePaperCard,
-                styles.planQuoteStackCardBackNear,
-                {
-                  opacity: quoteSecondOpacity,
-                  transform: [{ translateY: quoteSecondTranslateY }, { scale: quoteSecondScale }],
-                },
-              ]}
-            >
-              {renderQuotePaperLines('quote-card-back-1-lines')}
-            </Animated.View>
-            <Animated.View
-              testID="quote-card-top"
-              style={[
-                styles.planQuoteStackCard,
-                styles.planQuotePaperCard,
-                styles.planQuoteStackCardTop,
-                {
-                  opacity: quoteTopOpacity,
-                  transform: [
-                    { perspective: 1200 },
-                    { rotateX: quoteTopRotateX },
-                    { translateY: quoteTopTranslateY },
-                    { scale: quoteTopScale },
-                  ],
-                },
-              ]}
-            >
-              {renderQuotePaperLines('quote-card-top-lines')}
-              <Text style={styles.planTargetQuoteText}>{activeQuote.quote}</Text>
-              <View style={styles.planTargetQuoteFooter}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="换一换目标引言"
-                  onPress={() => rotateQuoteBy(1)}
-                  style={styles.planTargetQuoteRefresh}
-                >
-                  <Text style={styles.planTargetQuoteRefreshText}>换一换</Text>
-                </Pressable>
-                <Text style={styles.planTargetQuoteAuthor}>{activeQuote.author}</Text>
-              </View>
-            </Animated.View>
-          </View>
+          <Image
+            testID="plan-target-quote-card"
+            source={assets.planTargetQuoteCard}
+            style={styles.planTargetQuoteCard}
+            resizeMode="contain"
+          />
 
           <View style={styles.planTargetBottomRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="打开目标案例参考" style={styles.planTargetBottomCard}>
-              <Text style={styles.planTargetBottomCardTitle}>目标案例参考</Text>
-              <Text style={styles.planTargetBottomCardSubtitle}>期中考试英语作文</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="打开目标案例参考" style={[styles.planTargetBottomCard, styles.planTargetBottomCardWithBg]}>
+              <Image
+                source={assets.planTargetBottomCardBg}
+                style={styles.planTargetBottomCardBackground}
+                resizeMode="cover"
+              />
+              <Image
+                source={assets.planTargetCaseContent}
+                style={styles.planTargetCaseContent}
+                resizeMode="contain"
+              />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="打开成果展示" style={styles.planTargetBottomCard}>
-              <Text style={styles.planTargetBottomCardTitle}>成果展示</Text>
-              <Text style={styles.planTargetBottomCardSubtitle}>上周80%用户完成目标计划</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="打开成果展示" style={[styles.planTargetBottomCard, styles.planTargetBottomCardWithBg, { transform: [{ translateX: -20 }] }]}>
+              <Image
+                source={assets.planTargetBottomCardBg}
+                style={styles.planTargetBottomCardBackground}
+                resizeMode="cover"
+              />
+              <View style={styles.planTargetResultStack}>
+                <Image
+                  source={assets.planTargetResultTitle}
+                  style={styles.planTargetResultTitle}
+                  resizeMode="contain"
+                />
+                <Image
+                  source={assets.planTargetResultDesc}
+                  style={styles.planTargetResultDesc}
+                  resizeMode="contain"
+                />
+              </View>
             </Pressable>
           </View>
         </View>
       )}
 
-      {/* Mood Confirm Modal */}
-      <Modal
-        visible={isMoodConfirmModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsMoodConfirmModalVisible(false)}
-      >
-        <View style={styles.planMoodConfirmModalOverlay}>
-          <View style={styles.planMoodConfirmModalContent}>
-            <Text style={styles.planMoodConfirmModalTitle}>确认今日心情</Text>
-            
-            <View style={styles.planMoodConfirmModalPreview}>
-              <Text style={styles.planMoodConfirmModalPreviewText}>
-                {moodCopyByKey[moodPickerPages[currentMoodIndex].key] || '写下你现在的感受'}
-              </Text>
-            </View>
-
-            <View style={styles.planMoodConfirmModalActions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="取消心情确认"
-                style={styles.planMoodConfirmModalCancelButton}
-                onPress={() => setIsMoodConfirmModalVisible(false)}
-              >
-                <Text style={styles.planMoodConfirmModalCancelText}>取消</Text>
-              </Pressable>
-              
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="确认心情并返回AI路径规划"
-                style={styles.planMoodConfirmModalConfirmButton}
-                onPress={() => {
-                  setConfirmedMoodKey(moodPickerPages[currentMoodIndex].key);
-                  setEchoSlideIndex(0);
-                  setIsMoodConfirmModalVisible(false);
-                  closeMoodPicker();
-                }}
-              >
-                <Text style={styles.planMoodConfirmModalConfirmText}>确认</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
 
+// 心情回声卡：点击在正面（场景图）/背面（标题+用户文案）之间翻转
+function MoodEchoCard({ moodKey, userText }: { moodKey: MoodPickerKey; userText: string }) {
+  const [isFlipped, setIsFlipped] = useState(false);
+  const flipAnim = useRef(new Animated.Value(0)).current;
+
+  const handleFlip = () => {
+    const next = !isFlipped;
+    setIsFlipped(next);
+    Animated.timing(flipAnim, {
+      toValue: next ? 1 : 0,
+      duration: 600,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  // 正面：0deg -> 180deg（翻到背面）
+  const frontRotateY = flipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+  // 背面：-180deg -> 0deg（翻到正面）
+  const backRotateY = flipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-180deg', '0deg'],
+  });
+  // 正面：翻转过半（>0.5）时彻底隐藏
+  const frontOpacity = flipAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 0, 0],
+  });
+  // 背面：翻转过半（>0.5）时显示
+  const backOpacity = flipAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 0, 1],
+  });
+
+  const assets = moodEchoAssets[moodKey];
+
+  // 把文案拆成两行：优先在中点附近找自然标点（，。！？、；：）作为换行点
+  const [line1, line2] = splitIntoTwoLines(userText);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="翻看心情卡"
+      onPress={handleFlip}
+      style={styles.planMoodEchoCardPressable}
+      testID="plan-mood-echo-card"
+    >
+      {/* 正面：场景图案 */}
+      <Animated.View
+        style={[
+          styles.planMoodEchoCardFace,
+          {
+            opacity: frontOpacity,
+            transform: [{ perspective: 1000 }, { rotateY: frontRotateY }],
+          },
+        ]}
+        pointerEvents={isFlipped ? 'none' : 'auto'}
+      >
+        <Image
+          source={assets.front}
+          style={styles.planMoodEchoImage}
+          resizeMode="contain"
+          testID="plan-mood-echo-image"
+        />
+      </Animated.View>
+      {/* 背面：标题气泡 + 用户文案（叠加在"标题"和"波浪线"之间） */}
+      <Animated.View
+        style={[
+          styles.planMoodEchoCardFace,
+          {
+            opacity: backOpacity,
+            transform: [{ perspective: 1000 }, { rotateY: backRotateY }],
+          },
+        ]}
+        pointerEvents={isFlipped ? 'auto' : 'none'}
+      >
+        <Image
+          source={assets.back}
+          style={styles.planMoodEchoImage}
+          resizeMode="contain"
+        />
+        <View style={styles.planMoodEchoBackTextWrap} pointerEvents="none">
+          {line1 ? (
+            <Text
+              style={styles.planMoodEchoBackText}
+              testID="plan-mood-echo-back-text-1"
+            >
+              {line1}
+            </Text>
+          ) : null}
+          {line2 ? (
+            <Text
+              style={styles.planMoodEchoBackText}
+              testID="plan-mood-echo-back-text-2"
+            >
+              {line2}
+            </Text>
+          ) : null}
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// 将文案按自然标点拆成最多两行（左对齐到波浪线左端）
+function splitIntoTwoLines(text: string): [string, string] {
+  const trimmed = (text ?? '').trim();
+  if (!trimmed) return ['', ''];
+  if (trimmed.length <= 10) return [trimmed, ''];
+
+  const mid = Math.floor(trimmed.length / 2);
+  // 优先找中点附近的自然标点作为换行点
+  const punctuations = ['，', '。', '、', '！', '？', '；', '：', ',', '.', '!', '?', ';', ':'];
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  for (const p of punctuations) {
+    let idx = trimmed.indexOf(p, mid);
+    while (idx !== -1) {
+      const dist = Math.abs(idx - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = idx;
+      }
+      // 继续往左找，看是否有更近的
+      if (idx === 0) break;
+      idx = trimmed.indexOf(p, idx - 1 >= 0 ? idx - 1 : 0);
+      if (idx >= trimmed.length - 1) break;
+    }
+  }
+  if (bestIdx !== -1 && bestDist <= mid) {
+    const a = trimmed.slice(0, bestIdx + 1).trim();
+    const b = trimmed.slice(bestIdx + 1).trim();
+    if (a && b) return [a, b];
+  }
+  // 没有合适的标点，按字符中点硬拆
+  return [trimmed.slice(0, mid), trimmed.slice(mid)];
+}
+
 function getCommunityEntryAsset(key: 'partner' | 'study-room' | 'career' | 'help') {
   if (key === 'partner') {
-    return assets.mascotMain;
+    return assets.communityEntryPartner;
   }
 
   if (key === 'study-room') {
-    return assets.mascotSeat;
+    return assets.communityEntryStudyRoom;
   }
 
   if (key === 'career') {
-    return assets.mascotCoach;
+    return assets.communityEntryCareer;
   }
 
-  return assets.mascotBook;
+  return assets.communityEntryHelp;
 }
 
-function getCommunityPostImages(key: CommunityPostKey) {
+const COMMUNITY_ENTRY_ASPECT_RATIOS: Record<'partner' | 'study-room' | 'career' | 'help', number> = {
+  partner: 101 / 117,
+  'study-room': 91 / 117,
+  career: 91 / 117,
+  help: 93 / 118,
+};
+
+const COMMUNITY_POST_BANNER_ASSETS: Record<string, number> = {
+  banner: assets.communityBanner,
+  'minbie-replaced': assets.communityPostMinbieReplaced,
+  'caaary-replaced': assets.communityPostCaaaryReplaced,
+};
+
+function getCommunityPostImages(key: string) {
   if (key === 'jessica') {
     return [assets.communityJessica];
   }
@@ -1855,7 +2066,7 @@ function getCommunityPostImages(key: CommunityPostKey) {
   return [assets.communityCaaary];
 }
 
-function renderCommunityImageBlock(postKey: CommunityPostKey, layout: CommunityPostImageLayout) {
+function renderCommunityImageBlock(postKey: string, layout: CommunityPostImageLayout) {
   const images = getCommunityPostImages(postKey);
 
   if (layout === 'single-landscape') {
@@ -1900,13 +2111,12 @@ function renderCommunityImageBlock(postKey: CommunityPostKey, layout: CommunityP
 }
 
 function CommunityTab() {
-  const [expandedPosts, setExpandedPosts] = useState<Record<CommunityPostKey, boolean>>({
-    jessica: false,
+  const [expandedPosts, setExpandedPosts] = useState<Record<string, boolean>>({
     minbie: false,
     caaary: false,
   });
 
-  const toggleExpandedPost = (postKey: CommunityPostKey) => {
+  const toggleExpandedPost = (postKey: string) => {
     setExpandedPosts((current) => ({
       ...current,
       [postKey]: !current[postKey],
@@ -1916,10 +2126,12 @@ function CommunityTab() {
   return (
     <View testID="community-screen" accessibilityLabel="社区页内容" style={styles.communityPage}>
       <View style={styles.communityTopBar}>
-        <View accessibilityLabel="社区页左侧图标" style={styles.communityTopIcon}>
-          <View style={styles.communityTopIconBar} />
-          <View style={styles.communityTopIconBarShort} />
-        </View>
+        <Image
+          accessibilityLabel="社区页左侧图标"
+          source={assets.communityTopIcon}
+          style={styles.communityTopIconImage}
+          resizeMode="contain"
+        />
         <Text testID="community-header-title" accessibilityRole="header" style={styles.communityTopTitle}>
           社区
         </Text>
@@ -1934,11 +2146,13 @@ function CommunityTab() {
             key={card.key}
             testID={`community-entry-card-${card.key}`}
             accessibilityLabel={`社区入口${card.label}`}
-            style={[styles.communityEntryCard, { backgroundColor: card.tone }]}
+            style={[styles.communityEntryImageCard, { aspectRatio: COMMUNITY_ENTRY_ASPECT_RATIOS[card.key] }]}
           >
-            <Text style={styles.communityEntryLabel}>{card.label}</Text>
-            <View style={[styles.communityEntryBubble, { backgroundColor: card.accent }]} />
-            <Image source={getCommunityEntryAsset(card.key)} style={styles.communityEntryMascot} resizeMode="contain" />
+            <Image
+              source={getCommunityEntryAsset(card.key)}
+              style={styles.communityEntryImage}
+              resizeMode="cover"
+            />
           </View>
         ))}
       </View>
@@ -1953,34 +2167,43 @@ function CommunityTab() {
       </View>
 
       <View style={styles.communityPostList}>
-        {communityPosts.map((post) => (
-          <View key={post.key} testID={`community-post-${post.key}`} style={styles.communityPostCard}>
-            <View style={styles.communityPostHeader}>
-              <View style={styles.communityPostAuthorBlock}>
-                <View style={styles.communityAvatarWrap}>
-                  <Image source={assets.mascotQuestion} style={styles.communityAvatar} resizeMode="contain" />
-                </View>
-                <View>
-                  <Text style={styles.communityAuthorName}>{post.author}</Text>
-                  <Text style={styles.communityAuthorTime}>{post.time}</Text>
-                </View>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${post.followLabel} ${post.author}`}
-                style={post.followLabel === '已关注' ? styles.communityFollowChipFilled : styles.communityFollowChip}
-              >
-                <Text
-                  style={
-                    post.followLabel === '已关注'
-                      ? styles.communityFollowChipFilledText
-                      : styles.communityFollowChipText
-                  }
-                >
-                  {post.followLabel}
-                </Text>
-              </Pressable>
+        {communityPosts.map((post) =>
+          post.imageOnly ? (
+            <View
+              key={post.key}
+              testID={`community-post-${post.key}`}
+              style={[styles.communityPostCard, styles.communityPostCardImage, { aspectRatio: post.imageAspectRatio }]}
+            >
+              <Image source={COMMUNITY_POST_BANNER_ASSETS[post.key]} style={styles.communityPostCardImageInner} resizeMode="cover" />
             </View>
+          ) : (
+            <View key={post.key} testID={`community-post-${post.key}`} style={styles.communityPostCard}>
+              <View style={styles.communityPostHeader}>
+                <View style={styles.communityPostAuthorBlock}>
+                  <View style={styles.communityAvatarWrap}>
+                    <Image source={assets.mascotQuestion} style={styles.communityAvatar} resizeMode="contain" />
+                  </View>
+                  <View>
+                    <Text style={styles.communityAuthorName}>{post.author}</Text>
+                    <Text style={styles.communityAuthorTime}>{post.time}</Text>
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${post.followLabel} ${post.author}`}
+                  style={post.followLabel === '已关注' ? styles.communityFollowChipFilled : styles.communityFollowChip}
+                >
+                  <Text
+                    style={
+                      post.followLabel === '已关注'
+                        ? styles.communityFollowChipFilledText
+                        : styles.communityFollowChipText
+                    }
+                  >
+                    {post.followLabel}
+                  </Text>
+                </Pressable>
+              </View>
 
             {post.canExpand ? (
               <View style={styles.communityBodyWrap}>
@@ -2021,141 +2244,128 @@ function getProfileHistoryColumnAsset(key: ProfileHistoryColumn['key']) {
   return key === 'course' ? assets.profileHistoryCourseColumn : assets.profileHistoryVideoColumn;
 }
 
-function getProfileUtilityIcon(key: ProfileUtilityItem['key']) {
-  if (key === 'task-center') {
-    return assets.profileUtilityTaskCenter;
+function getProfileQuickEntryIcon(key: 'persona' | 'favorites' | 'mistakes' | 'summary') {
+  if (key === 'mistakes') {
+    return assets.profileIconDatabase;
   }
-
-  if (key === 'points') {
-    return assets.profileUtilityPoints;
+  if (key === 'favorites') {
+    return assets.profileIconPuzzle;
   }
-
-  if (key === 'resume') {
-    return assets.profileUtilityResume;
+  if (key === 'persona') {
+    return assets.profileIconA;
   }
-
-  if (key === 'share-app') {
-    return assets.profileUtilityShare;
-  }
-
-  return assets.profileUtilityFeedback;
+  return assets.profileIconPuzzle;
 }
 
-function getProfileQuickEntryIcon(key: 'persona' | 'favorites' | 'mistakes' | 'summary') {
-  if (key === 'persona') {
-    return assets.profileUtilityTaskCenter;
+function getProfileUtilityIcon(key: ProfileUtilityItem['key']) {
+  if (key === 'task-center') {
+    return assets.profileIconDatabase;
   }
-
-  if (key === 'favorites') {
-    return assets.profileUtilityBookmark;
+  if (key === 'points') {
+    return assets.profileIconPuzzle;
   }
-
-  if (key === 'mistakes') {
-    return assets.profileUtilityPoints;
+  if (key === 'resume') {
+    return assets.profileIconCV;
   }
-
-  return assets.profileUtilityResume;
+  if (key === 'share-app') {
+    return assets.profileIconA;
+  }
+  return assets.profileIconQuestion;
 }
 
 function ProfileTab() {
   return (
     <View testID="profile-screen" accessibilityLabel="我的页内容" style={styles.profilePage}>
-      <Text testID="profile-page-title" accessibilityRole="header" style={styles.profilePageTitle}>
-        我的
-      </Text>
-
-      <View style={styles.profileArtworkCard}>
-        <View style={styles.profileArtworkSun} />
-        <View style={styles.profileArtworkDesk} />
-        <View style={styles.profileArtworkBubbleLarge} />
-        <View style={styles.profileArtworkBubbleSmall} />
-        <View style={styles.profileArtworkNotebook}>
-          <View style={styles.profileArtworkNotebookLine} />
-          <View style={styles.profileArtworkNotebookLine} />
-          <View style={styles.profileArtworkNotebookLineShort} />
-        </View>
-        <View style={styles.profileArtworkCopy}>
-          <Text style={styles.profileArtworkEyebrow}>成长档案</Text>
-          <Text style={styles.profileArtworkTitle}>学习旅程都收在这里</Text>
-          <Text style={styles.profileArtworkText}>登录后可查看学情分析、历史记录与常用工具。</Text>
-        </View>
-        <Image source={assets.profileMascotSmall} style={styles.profileArtworkMascot} resizeMode="contain" />
+      <View style={styles.profileBackgroundContainer} pointerEvents="none">
+        <Image
+          source={assets.profileBackground}
+          style={styles.profileBackgroundImage}
+          resizeMode="cover"
+        />
+        <LinearGradient
+          colors={['rgba(247, 235, 221, 0)', 'rgba(247, 235, 221, 0.25)', 'rgba(247, 235, 221, 0.85)', '#F7EBDD']}
+          locations={[0, 0.35, 0.7, 1]}
+          style={styles.profileBackgroundGradient}
+          pointerEvents="none"
+        />
       </View>
 
       <View testID="profile-login-card" style={styles.profileLoginCard}>
-        <View style={styles.profileLoginInfo}>
-          <Image source={assets.profileLoginAvatarPlaceholder} style={styles.profileLoginAvatar} resizeMode="cover" />
-          <View style={styles.profileLoginCopy}>
-            <Text style={styles.profileLoginTitle}>立即登录/注册</Text>
-            <Text style={styles.profileLoginSubtitle}>同步学习进度、保存记录并解锁完整个人主页</Text>
+        <ImageBackground
+          source={assets.profileLoginCard}
+          style={styles.profileLoginBg}
+          resizeMode="stretch"
+        >
+          <View style={styles.profileLoginContent}>
+            <Image source={assets.profileLoginMascot} style={styles.profileLoginMascot} resizeMode="contain" />
+            <View style={styles.profileLoginCopy}>
+              <Text style={styles.profileLoginTitle}>立即登录/注册</Text>
+            </View>
+            <Image source={assets.profileChevronRight} style={styles.profileLoginChevron} resizeMode="contain" />
           </View>
-        </View>
-        <Image source={assets.profileChevronRight} style={styles.profileLoginChevron} resizeMode="contain" />
+        </ImageBackground>
       </View>
 
-      <View style={styles.profileQuickEntryBar}>
-        {profileQuickEntries.map((item) => (
-          <View
-            key={item.key}
-            testID={`profile-quick-entry-${item.key}`}
-            accessibilityLabel={`我的页入口${item.label}`}
-            style={styles.profileQuickEntryCard}
-          >
-            <Image source={getProfileQuickEntryIcon(item.key)} style={styles.profileQuickEntryIcon} resizeMode="contain" />
-            <Text style={styles.profileQuickEntryLabel}>{item.label}</Text>
-          </View>
-        ))}
-      </View>
+      <Image
+        source={assets.profileLoginDecor}
+        testID="profile-login-decor"
+        style={styles.profileLoginDecor}
+        resizeMode="contain"
+      />
 
+      <View style={styles.profileSectionHeaderWithBar}>
+        <Image
+          source={assets.profileSectionBar}
+          style={styles.profileSectionTitleBar}
+          resizeMode="contain"
+        />
+        <Text style={styles.profileSectionTitle}>学情分析</Text>
+      </View>
       <View testID="profile-analysis-section" style={styles.profileAnalysisCard}>
-        <View style={styles.profileSectionHeaderCompact}>
-          <Text style={styles.profileSectionTitle}>学情分析</Text>
-          <Image source={assets.profileAnalysisTitle} style={styles.profileAnalysisTitleImage} resizeMode="contain" />
-        </View>
-        <Text style={styles.profileAnalysisSubtitle}>阶段学习概览</Text>
         <Image
           source={assets.profileAnalysisChart}
           testID="profile-analysis-chart"
-          style={styles.profileAnalysisChart}
+          style={styles.profileAnalysisChartImage}
           resizeMode="contain"
         />
       </View>
 
-      <View style={styles.profileSectionHeader}>
+      <View style={styles.profileSectionHeaderWithBar}>
+        <Image
+          source={assets.profileSectionBar}
+          style={styles.profileSectionTitleBar}
+          resizeMode="contain"
+        />
         <Text style={styles.profileSectionTitle}>历史记录</Text>
-        <Text style={styles.profileSectionNote}>最近学习内容</Text>
       </View>
 
-      <View style={styles.profileHistoryRow}>
-        {profileHistoryColumns.map((column) => (
-          <View key={column.key} testID={`profile-history-column-${column.key}`} style={styles.profileHistoryColumnCard}>
-            <Image source={getProfileHistoryColumnAsset(column.key)} style={styles.profileHistoryColumnHero} resizeMode="cover" />
-            <Text style={styles.profileHistoryColumnTitle}>{column.title}</Text>
-            <View style={styles.profileHistoryList}>
-              {column.items.map((item) => (
-                <View key={item.key} style={styles.profileHistoryItem}>
-                  <View style={styles.profileHistoryDateBadge}>
-                    <Text style={styles.profileHistoryDateMonth}>8月</Text>
-                    <Text style={styles.profileHistoryDateDay}>{item.date}</Text>
-                  </View>
-                  <View style={styles.profileHistoryItemCopy}>
-                    <Text numberOfLines={1} style={styles.profileHistoryItemTitle}>
-                      {item.title}
-                    </Text>
-                    <Text numberOfLines={1} style={styles.profileHistoryItemMeta}>
-                      {item.progress}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
-        ))}
-      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.profileHistoryScroll}
+        contentContainerStyle={styles.profileHistoryScrollContent}
+      >
+        <Image
+          source={assets.profileHistory1}
+          testID="profile-history-1"
+          style={styles.profileHistorySlide}
+          resizeMode="cover"
+        />
+        <Image
+          source={assets.profileHistory2}
+          testID="profile-history-2"
+          style={styles.profileHistorySlide}
+          resizeMode="cover"
+        />
+      </ScrollView>
 
-      <View style={styles.profileSectionHeader}>
+      <View style={styles.profileSectionHeaderWithBar}>
+        <Image
+          source={assets.profileSectionBar}
+          style={styles.profileSectionTitleBar}
+          resizeMode="contain"
+        />
         <Text style={styles.profileSectionTitle}>常用功能</Text>
-        <Text style={styles.profileSectionNote}>常见服务入口</Text>
       </View>
 
       <View style={styles.profileUtilityList}>
@@ -2169,13 +2379,6 @@ function ProfileTab() {
           </View>
         ))}
       </View>
-
-      <Image
-        source={assets.profileBottomIllustration}
-        testID="profile-bottom-illustration"
-        style={styles.profileBottomIllustration}
-        resizeMode="contain"
-      />
     </View>
   );
 }
@@ -2221,17 +2424,11 @@ const styles = StyleSheet.create({
   studyModeTabButton: {
     paddingVertical: 2,
   },
-  studyModeActive: {
-    color: '#000000',
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
-  studyModeText: {
-    color: '#000000',
-    fontSize: 20,
-    lineHeight: 29,
-    fontWeight: '400',
+  studyModeTabUnderline: {
+    height: 2,
+    backgroundColor: '#111111',
+    borderRadius: 1,
+    marginTop: 4,
   },
   studySearchBar: {
     height: 32,
@@ -2244,9 +2441,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   studySearchIcon: {
-    color: '#F0A44C',
-    fontSize: 12,
-    lineHeight: 16,
+    width: 25,
+    height: 25,
   },
   studySearchPlaceholder: {
     flex: 1,
@@ -2295,7 +2491,7 @@ const styles = StyleSheet.create({
   },
   studyGoalPanels: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
   },
   studyGoalLeftPanel: {
     flex: 1,
@@ -2354,39 +2550,40 @@ const styles = StyleSheet.create({
     lineHeight: 11,
   },
   studyGoalRightPanel: {
-    width: 118,
+    width: 166,
     minHeight: 118,
     borderRadius: 10,
     backgroundColor: '#FFF7EE',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 0,
     paddingTop: 0,
     paddingBottom: 10,
+    overflow: 'hidden',
   },
   studyGoalExamTabs: {
-    width: '100%',
+    width: 166,
+    height: 38,
     flexDirection: 'row',
-    alignItems: 'center',
-  },
-  studyGoalExamTabActive: {
-    flex: 1,
-    height: 27,
-    borderTopLeftRadius: 10,
-    borderBottomRightRadius: 10,
-    backgroundColor: '#F5A126',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  studyGoalExamTab: {
+  studyGoalExamTabActiveBg: {
     flex: 1,
-    height: 27,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studyGoalExamTabInactiveBg: {
+    flex: 1,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
   studyGoalExamTabActiveText: {
-    color: '#FFFFFF',
+    color: '#6C3517',
     fontSize: 10,
     lineHeight: 14,
+    fontWeight: '600',
   },
   studyGoalExamTabText: {
     color: '#7A5C48',
@@ -2408,8 +2605,8 @@ const styles = StyleSheet.create({
   },
   studyGoalCountdownUnit: {
     position: 'absolute',
-    top: 52,
-    right: 31,
+    top: 74,
+    right: 48,
     color: '#6C3517',
     fontSize: 14,
     lineHeight: 20,
@@ -2424,7 +2621,7 @@ const styles = StyleSheet.create({
   },
   studyCheckinButton: {
     marginTop: 'auto',
-    width: 96,
+    width: 102,
     height: 24,
     borderRadius: 12,
     backgroundColor: '#F5A126',
@@ -2443,58 +2640,106 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 20,
   },
   checkinPopupCard: {
-    width: 280,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 32,
-    paddingHorizontal: 24,
+    width: 324,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
     alignItems: 'center',
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
+    shadowColor: '#FFFFFF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
     elevation: 8,
   },
-  checkinPopupIconWrap: {
+  checkinPopupCardImage: {
+    width: '100%',
+    aspectRatio: 1536 / 1140,
+  },
+  checkinPopupCloseButton: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 56,
+    height: 56,
+    marginTop: -78,
+    marginLeft: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  checkinPopupCloseIconCircle: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#5CB85C',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
-  checkinPopupIcon: {
-    color: '#FFFFFF',
-    fontSize: 26,
+  checkinPopupCloseIconText: {
+    fontSize: 24,
     fontWeight: '700',
+    color: 'transparent',
+    lineHeight: 26,
+  },
+  checkinPopupGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 24,
+  },
+  checkinPopupMascot: {
+    width: 120,
+    height: 120,
+    marginRight: 8,
+  },
+  checkinPopupTextGroup: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: 12,
   },
   checkinPopupTitle: {
-    color: '#3B2818',
+    color: '#7A3C10',
+    fontFamily: 'Akshar',
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '500',
+    lineHeight: 25,
+    marginBottom: 4,
   },
   checkinPopupDesc: {
-    color: '#9C8A7A',
+    color: '#FF8D00',
+    fontFamily: 'Akshar',
     fontSize: 14,
     fontWeight: '500',
+    lineHeight: 19,
   },
-  checkinPopupButton: {
-    marginTop: 12,
-    width: 160,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#F0B86C',
+  checkinPopupLinkRow: {
+    position: 'absolute',
+    top: 14,
+    right: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  checkinPopupButtonText: {
-    color: '#5B3E2A',
-    fontSize: 15,
-    fontWeight: '600',
+  checkinPopupLinkText: {
+    color: '#B06509',
+    fontFamily: 'Akshar',
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 19,
+  },
+  checkinPopupLinkArrow: {
+    color: '#B06509',
+    fontFamily: 'Akshar',
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 14,
+    marginLeft: 2,
   },
   studyQuickActionRow: {
     flexDirection: 'row',
@@ -2514,6 +2759,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '400',
+    alignSelf: 'center',
   },
   studyQuickActionIcon: {
     width: 72,
@@ -2521,6 +2767,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     bottom: 0,
+  },
+  studyQuickActionDecor: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 100,
+    height: 100,
   },
   studySectionHeader: {
     marginTop: 4,
@@ -2533,6 +2786,25 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 26,
     fontWeight: '400',
+    zIndex: 2,
+  },
+  studySectionTitleWrap: {
+    position: 'relative',
+    paddingBottom: 7,
+  },
+  studySectionRecommend: {
+    position: 'absolute',
+    left: 0,
+    top: 11,
+    width: 72,
+    height: 15,
+    zIndex: 1,
+  },
+  studySectionRecommendLarge: {
+    width: 358,
+    height: 351,
+    alignSelf: 'center',
+    marginTop: 8,
   },
   studySectionMore: {
     color: '#3B2C1F',
@@ -2605,52 +2877,13 @@ const styles = StyleSheet.create({
   },
   studyRankingCard: {
     width: 320,
-    minHeight: 210,
+    height: 210,
     borderRadius: 12,
-    backgroundColor: '#FFEEDB',
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 10,
+    overflow: 'hidden',
   },
-  studyRankingHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  studyRankingBadge: {
-    color: '#000000',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  studyRankingMore: {
-    color: '#3B2C1F',
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  studyRankingItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  studyRankingCover: {
-    width: 52,
-    height: 40,
-    borderRadius: 8,
-  },
-  studyRankingCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  studyRankingTitle: {
-    color: '#1F1F1F',
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  studyRankingNote: {
-    color: '#7C7C7C',
-    fontSize: 10,
-    lineHeight: 14,
+  studyRankingArt: {
+    width: '100%',
+    height: '100%',
   },
   studyCourseStack: {
     gap: 10,
@@ -2666,6 +2899,14 @@ const styles = StyleSheet.create({
   trainingFeatureCanvas: {
     position: 'relative',
     height: 302,
+    marginTop: 30,
+  },
+  trainingTrophyDecoration: {
+    position: 'absolute',
+    right: 105,
+    top: -50,
+    width: 50,
+    height: 50,
   },
   trainingFloatingCard: {
     position: 'absolute',
@@ -2678,42 +2919,139 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   trainingCardSubject: {
+    left: -10,
+    top: 0,
+    width: 195,
+    height: 110,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+  },
+  trainingCardSubjectBackground: {
+    position: 'absolute',
     left: 0,
     top: 0,
-    width: 167,
-    height: 149,
-    backgroundColor: '#F6C7A9',
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 18,
+    width: '100%',
+    height: '100%',
   },
   trainingCardRanking: {
-    left: 204,
-    top: 2,
-    width: 158,
-    height: 84,
-    backgroundColor: '#D5E7F5',
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    right: 5,
+    top: 0,
+    width: 160,
+    height: 55,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+  },
+  trainingCardRankingBackground: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
   },
   trainingCardSmartPaper: {
+    left: -10,
+    top: 125,
+    width: 160,
+    height: 55,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+  },
+  trainingCardSmartPaperBackground: {
+    position: 'absolute',
     left: 0,
-    top: 192,
-    width: 152,
-    height: 84,
-    backgroundColor: '#F3C6A8',
-    paddingHorizontal: 20,
-    justifyContent: 'center',
+    top: 0,
+    width: '100%',
+    height: '100%',
   },
   trainingCardMockExam: {
-    left: 178,
-    top: 108,
-    width: 166,
-    height: 149,
-    backgroundColor: '#DCC8F0',
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 18,
+    right: 5,
+    top: 70,
+    width: 195,
+    height: 110,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+  },
+  trainingCardMockExamBackground: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
+  },
+  trainingCardContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 8,
+    justifyContent: 'space-between',
+  },
+  trainingCardSubjectTitleImage: {
+    width: 97,
+    height: 30,
+    marginTop: -10,
+  },
+  trainingCardMockExamTitleImage: {
+    width: 75,
+    height: 25,
+    marginTop: 0,
+    marginLeft: 80,
+  },
+  trainingCardSmartPaperTitleImage: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 23,
+    alignSelf: 'center',
+    width: 71,
+    height: 20,
+    marginLeft: 70,
+  },
+  trainingCardDescriptionGroup: {
+    gap: 6,
+  },
+  trainingCardDescription: {
+    color: '#FFFFFF',
+    fontFamily: 'Akshar',
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '400',
+  },
+  trainingCardMockExamDescription: {
+    marginLeft: 5,
+  },
+  trainingCardButton: {
+    alignSelf: 'flex-start',
+    width: 66,
+    height: 25,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trainingCardButtonText: {
+    color: '#FF8D00',
+    fontFamily: 'Roboto',
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
+  trainingCardRankingTitleImage: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignSelf: 'center',
+    width: 67,
+    height: 20,
+    marginLeft: 10,
   },
   trainingSubjectTitle: {
     color: '#3C2A1F',
@@ -2809,69 +3147,84 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   trainingBanner: {
-    minHeight: 156,
-    borderRadius: 28,
-    backgroundColor: '#FFD29B',
+    minHeight: 130,
+    borderRadius: 24,
+    backgroundColor: 'transparent',
     paddingHorizontal: 18,
     paddingTop: 16,
     paddingBottom: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     overflow: 'hidden',
+    position: 'relative',
+    marginTop: -100,
+  },
+  trainingBannerBackground: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
+  trainingBannerDecorationTopRight: {
+    position: 'absolute',
+    right: 0,
+    top: 4,
+    width: 120,
+    height: 32,
+    zIndex: 0,
+  },
+  trainingBannerDecorationBottomLeft: {
+    position: 'absolute',
+    left: 0,
+    bottom: 4,
+    width: 120,
+    height: 32,
+    zIndex: 0,
   },
   trainingBannerCopy: {
     flex: 1,
-    maxWidth: '62%',
-  },
-  trainingBannerEyebrow: {
-    color: '#8A5336',
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600',
-    letterSpacing: 0.4,
+    maxWidth: '70%',
+    justifyContent: 'center',
+    zIndex: 1,
+    paddingRight: 4,
   },
   trainingBannerTitle: {
-    marginTop: 6,
-    color: '#111111',
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '600',
+    color: '#FFFFFF',
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '700',
   },
   trainingBannerDescription: {
-    marginTop: 6,
-    color: '#5E5E5E',
+    marginTop: 4,
+    color: '#FFFFFF',
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
+    fontWeight: '400',
   },
   trainingBannerButton: {
-    marginTop: 14,
+    marginTop: 10,
     alignSelf: 'flex-start',
-    borderRadius: 18,
-    backgroundColor: '#F0A44C',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#824417',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
   trainingBannerButtonText: {
     color: '#FFFFFF',
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '600',
-  },
-  trainingBannerVisual: {
-    flex: 1,
-    alignItems: 'flex-end',
-    justifyContent: 'flex-end',
-  },
-  trainingBannerDecoration: {
-    width: 44,
-    height: 44,
-    position: 'absolute',
-    top: 8,
-    right: 8,
+    fontWeight: '700',
   },
   trainingBannerMascot: {
-    width: 104,
-    height: 104,
+    position: 'absolute',
+    right: 90,
+    bottom: 0,
+    width: 99,
+    height: 105,
+    zIndex: 1,
   },
   trainingSecondaryRow: {
     flexDirection: 'row',
@@ -2879,11 +3232,34 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   trainingSecondaryCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     paddingHorizontal: 12,
     paddingTop: 12,
     paddingBottom: 10,
     overflow: 'hidden',
+    backgroundColor: 'transparent',
+    position: 'relative',
+  },
+  trainingSprintSticker: {
+    position: 'absolute',
+    right: 60,
+    top: 8,
+    width: 26,
+    height: 26,
+  },
+  trainingSecondaryCardBackground: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
+  trainingSecondaryTitleImage: {
+    width: 78,
+    height: 22,
+    marginTop: 2,
   },
   trainingSecondaryAccentTitle: {
     color: '#93B144',
@@ -2913,12 +3289,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 6,
   },
-  trainingSecondaryActionChipGreen: {
-    backgroundColor: '#A7C84F',
-  },
-  trainingSecondaryActionChipOrange: {
-    backgroundColor: '#F1A05A',
-  },
   trainingSecondaryActionChipText: {
     color: '#FFF8EF',
     fontSize: 12,
@@ -2932,43 +3302,62 @@ const styles = StyleSheet.create({
     right: 8,
     bottom: 6,
   },
-  trainingRecordsCard: {
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 16,
+  trainingRecordsSection: {
     gap: 12,
   },
   trainingRecordsTitle: {
-    color: '#111111',
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '600',
+    color: '#000000',
+    fontFamily: 'Akshar',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '400',
   },
   trainingRecordItem: {
+    width: 362,
+    height: 80,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 45,
+    borderTopRightRadius: 12,
+    borderBottomLeftRadius: 45,
+    borderBottomRightRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    paddingLeft: 7,
+    paddingTop: 5,
+    paddingRight: 12,
+    paddingBottom: 5,
+    gap: 13,
+  },
+  trainingRecordAvatarBg: {
+    width: 70,
+    height: 70,
+    borderRadius: 77,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trainingRecordAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 70,
+    height: 70,
+    borderRadius: 77,
   },
   trainingRecordBody: {
     flex: 1,
-    gap: 2,
+    paddingTop: 15,
   },
   trainingRecordName: {
-    color: '#111111',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
+    color: '#000000',
+    fontFamily: 'Akshar',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '400',
   },
   trainingRecordText: {
-    color: '#5E5E5E',
-    fontSize: 12,
-    lineHeight: 17,
+    color: '#7A3C10',
+    fontFamily: 'Akshar',
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '400',
   },
   header: {
     flexDirection: 'row',
@@ -3247,9 +3636,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 24,
   },
-  planSecondaryTabActive: {
-    gap: 4,
-  },
   planSecondaryTabActiveText: {
     color: '#111111',
     fontSize: 20,
@@ -3257,13 +3643,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   planSecondaryTabUnderline: {
-    width: 62,
-    height: 3,
-    borderRadius: 999,
+    height: 2,
+    borderRadius: 1,
     backgroundColor: '#111111',
+    marginTop: 4,
   },
   planSecondaryTabIdle: {
-    paddingBottom: 7,
+    paddingBottom: 6,
   },
   planSecondaryTabIdleText: {
     color: '#6E6E6E',
@@ -3385,160 +3771,22 @@ const styles = StyleSheet.create({
   planSwitchRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    marginTop: 8,
-    marginRight: 4,
+    marginTop: -16,
+    marginBottom: 28,
+    marginRight: 21,
   },
   planSwitchButton: {
-    borderRadius: 20,
-    backgroundColor: '#FFF7EE',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: '#E0D0BC',
+    padding: 0,
   },
-  planSwitchButtonText: {
-    color: '#9F6540',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
-  },
-  planMoodPickerRoot: {
-    borderRadius: 28,
-    backgroundColor: '#F7EFE4',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 24,
-    gap: 16,
-  },
-  planMoodPickerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  planMoodPickerTitleBlock: {
-    gap: 2,
-  },
-  planMoodPickerBackButton: {
-    borderRadius: 18,
-    backgroundColor: '#FFF7EE',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: '#E0D0BC',
-  },
-  planMoodPickerBackButtonText: {
-    color: '#9F6540',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
-  },
-  planMoodPickerTitle: {
-    color: '#111111',
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
-  planMoodPickerTitleEn: {
-    color: '#9F6540',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
-  planMoodPager: {
-    marginHorizontal: -20,
-  },
-  planMoodPagerContent: {
-    paddingHorizontal: 20,
-  },
-  planMoodPickerCard: {
-    borderRadius: 24,
-    backgroundColor: '#FFF9F2',
-    borderWidth: 1,
-    borderColor: '#E8D8C6',
-    paddingHorizontal: 20,
-    paddingVertical: 24,
-    gap: 16,
-    width: MOBILE_CANVAS_WIDTH - 40,
-  },
-  planMoodSlideArtwork: {
-    height: 232,
-    borderRadius: 24,
-    backgroundColor: '#F7EFE4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  planMoodSlideEllipse: {
-    position: 'absolute',
-    width: 278,
-    height: 210,
-    top: 16,
-    opacity: 0.92,
-  },
-  planMoodSlideCharacter: {
-    width: 172,
-    height: 156,
-  },
-  planMoodSlideTitleBlock: {
-    gap: 4,
-  },
-  planMoodSlideTitle: {
-    color: '#2F241A',
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
-  planMoodSlideSubtitle: {
-    color: '#9F6540',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  planMoodInput: {
-    minHeight: 118,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E8D8C6',
-    backgroundColor: '#FFFDF8',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    color: '#5C4737',
-    fontSize: 14,
-    lineHeight: 22,
-    textAlignVertical: 'top',
-  },
-  planMoodConfirmButton: {
-    alignSelf: 'center',
-    minWidth: 196,
-    borderRadius: 22,
-    backgroundColor: '#F2B36C',
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    shadowColor: '#C27C39',
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-  planMoodConfirmButtonText: {
-    color: '#4B2E19',
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  planMoodPickerDescription: {
-    color: '#7E6753',
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
+  planSwitchButtonImage: {
+    width: 76,
+    height: 30,
   },
   planRecommendationHeading: {
     color: '#111111',
-    fontSize: 18,
+    fontSize: 20,
     lineHeight: 24,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   planCarouselViewport: {
     position: 'relative',
@@ -3584,6 +3832,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 14,
+  },
+  planRecommendationStudyBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+    transform: [{ translateY: 5 }, { rotate: '-2.44deg' }, { scale: 1.08 }],
+  },
+  planRecommendationKnowledgeBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+    transform: [{ translateY: 1 }, { scale: 1.10 }],
+  },
+  planRecommendationExamBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+    transform: [{ translateX: 3 }, { translateY: 4 }, { scale: 1.04 }],
   },
   planRecommendationGlow: {
     position: 'absolute',
@@ -3637,63 +3915,75 @@ const styles = StyleSheet.create({
   planTargetSettingHero: {
     minHeight: 114,
     borderRadius: 24,
-    backgroundColor: '#FFD29B',
+    backgroundColor: 'transparent',
     paddingHorizontal: 16,
     paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    overflow: 'hidden',
   },
   planTargetSettingMascot: {
     width: 72,
     height: 72,
+    marginLeft: 3,
+    marginTop: 9,
   },
-  planTargetSettingCopy: {
+  planTargetHeaderImage: {
     flex: 1,
-    gap: 2,
+    height: 70,
+    marginLeft: -27,
+    zIndex: 1,
   },
-  planTargetSettingGreeting: {
-    color: '#A9673A',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
+  planTargetDecorRight: {
+    position: 'absolute',
+    right: -20,
+    top: -5,
+    width: 112,
+    height: 112,
   },
-  planTargetSettingSubtitle: {
-    color: '#1F1F1F',
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
-  },
-  planTargetSettingDescription: {
-    color: '#7C614F',
-    fontSize: 12,
-    lineHeight: 18,
+  planTargetDecorLeft: {
+    position: 'absolute',
+    left: 16,
+    top: 22,
+    width: 77,
+    height: 91,
   },
   planTargetSettingCard: {
     borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
     paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 16,
     gap: 12,
   },
+  planTargetSettingCardBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
   planTargetSettingCardTitle: {
-    color: '#1F1F1F',
+    color: '#7A3C10',
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '600',
+    textAlign: 'center',
   },
   planTargetGoalItem: {
     borderRadius: 18,
-    backgroundColor: '#FFF4E8',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 8,
   },
   planTargetGoalLabel: {
-    color: '#A17A60',
-    fontSize: 12,
-    lineHeight: 16,
+    width: 64,
+    height: 16,
   },
   planTargetGoalRow: {
     flexDirection: 'row',
@@ -3702,22 +3992,56 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   planTargetGoalValue: {
-    color: '#1F1F1F',
-    fontSize: 18,
-    lineHeight: 24,
+    color: '#7A3C10',
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: '600',
   },
+  planTargetGoalValueWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  planTargetGoalIcon: {
+    width: 20,
+    height: 20,
+  },
   planTargetGoalAction: {
-    borderRadius: 999,
-    backgroundColor: '#FFE1C0',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  planTargetGoalDetailLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 60,
+    gap: 4,
+  },
+  planTargetGoalDetailLabelIcon: {
+    width: 20,
+    height: 20,
+  },
+  planTargetGoalActionLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 60,
+    gap: 4,
+  },
+  planTargetGoalActionIcon: {
+    width: 20,
+    height: 20,
   },
   planTargetGoalActionText: {
-    color: '#9A633E',
+    color: '#A9A9A9',
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '500',
+  },
+  planTargetGoalArrow: {
+    width: 14,
+    height: 14,
+    marginLeft: 2,
+    tintColor: '#A9A9A9',
   },
   planTargetGoalDetailsWrap: {
     overflow: 'hidden',
@@ -3728,8 +4052,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   planTargetGoalDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#D9B89F',
+    width: '100%',
+    height: 1,
     marginBottom: 14,
   },
   planTargetGoalDetailRow: {
@@ -3737,6 +4061,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 12,
+    paddingRight: 18,
   },
   planTargetGoalDetailLabel: {
     width: 40,
@@ -3747,135 +4072,33 @@ const styles = StyleSheet.create({
   },
   planTargetGoalDetailValue: {
     flex: 1,
-    color: '#1F1F1F',
+    color: '#7A3C10',
     fontSize: 12,
     lineHeight: 18,
+    textAlign: 'right',
   },
   planTargetGoalActionList: {
     flex: 1,
     gap: 4,
   },
   planTargetGoalActionLine: {
-    color: '#1F1F1F',
+    color: '#7A3C10',
     fontSize: 12,
     lineHeight: 18,
   },
   planTargetSettingButton: {
     marginTop: 4,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#F0A44C',
+    height: 55,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  planTargetSettingButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
+  planTargetSettingButtonImage: {
+    width: 210,
+    height: 55,
   },
-  planQuoteStackShell: {
-    position: 'relative',
-    height: 152,
-    marginBottom: 2,
-  },
-  planQuoteStackCard: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-  },
-  planQuotePaperCard: {
-    backgroundColor: '#F8F1E6',
-    borderWidth: 2,
-    borderColor: '#B98A67',
-  },
-  planQuotePaperLines: {
-    ...StyleSheet.absoluteFill,
-    paddingHorizontal: 18,
-    paddingTop: 22,
-    gap: 18,
-  },
-  planQuotePaperLine: {
-    height: 1,
-    backgroundColor: '#E7D9C8',
-  },
-  planQuoteStackCardBackFourth: {
-    top: 24,
-    left: 20,
-    right: 20,
-    bottom: 0,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-    opacity: 0.48,
-  },
-  planQuoteStackCardBackThird: {
-    top: 18,
-    left: 15,
-    right: 15,
-    bottom: 6,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-    opacity: 0.62,
-  },
-  planQuoteStackCardBackFar: {
-    top: 12,
-    left: 10,
-    right: 10,
-    bottom: 12,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-    opacity: 0.76,
-  },
-  planQuoteStackCardBackNear: {
-    top: 6,
-    left: 5,
-    right: 5,
-    bottom: 18,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-    opacity: 0.9,
-  },
-  planQuoteStackCardTop: {
-    top: 0,
-    bottom: 24,
-    gap: 12,
-  },
-  planTargetQuoteText: {
-    color: '#6E5648',
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  planTargetQuoteFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  planTargetQuoteRefresh: {
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  planTargetQuoteRefreshText: {
-    color: '#9A633E',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
-  },
-  planTargetQuoteAuthor: {
-    color: '#7A5A49',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '600',
+  planTargetQuoteCard: {
+    width: '100%',
+    aspectRatio: 362 / 80,
   },
   planTargetBottomRow: {
     flexDirection: 'row',
@@ -3890,6 +4113,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
     justifyContent: 'space-between',
+  },
+  planTargetBottomCardWithBg: {
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
+    minHeight: 173,
+  },
+  planTargetBottomCardBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
+  planTargetCaseContent: {
+    width: '100%',
+    height: 77,
+  },
+  planTargetResultStack: {
+    width: '100%',
+    gap: 6,
+  },
+  planTargetResultTitle: {
+    width: '100%',
+    height: 18,
+  },
+  planTargetResultDesc: {
+    width: '100%',
+    height: 36,
   },
   planTargetBottomCardTitle: {
     color: '#1F1F1F',
@@ -3918,6 +4171,10 @@ const styles = StyleSheet.create({
     height: 20,
     justifyContent: 'center',
     gap: 3,
+  },
+  communityTopIconImage: {
+    width: 20,
+    height: 20,
   },
   communityTopIconBar: {
     width: 12,
@@ -3982,6 +4239,15 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
   },
+  communityEntryImageCard: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  communityEntryImage: {
+    width: '100%',
+    height: '100%',
+  },
   communitySectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4010,6 +4276,14 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 8 },
     elevation: 4,
+  },
+  communityPostCardImage: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  communityPostCardImageInner: {
+    width: '100%',
+    height: '100%',
   },
   communityPostHeader: {
     flexDirection: 'row',
@@ -4152,301 +4426,132 @@ const styles = StyleSheet.create({
   },
   profilePage: {
     gap: 14,
-    paddingTop: 10,
+    paddingTop: 180,
     paddingBottom: 24,
   },
-  profilePageTitle: {
-    color: '#2D1F17',
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '700',
-  },
-  profileArtworkCard: {
-    minHeight: 168,
-    borderRadius: 24,
-    backgroundColor: '#F7D8AF',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    overflow: 'hidden',
-  },
-  profileArtworkSun: {
+  profileBackgroundContainer: {
     position: 'absolute',
-    top: 18,
-    right: 32,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: '#FFE9A9',
-  },
-  profileArtworkDesk: {
-    position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    height: 44,
-    backgroundColor: '#E5C18F',
+    overflow: 'hidden',
+    zIndex: -1,
   },
-  profileArtworkBubbleLarge: {
+  profileBackgroundImage: {
     position: 'absolute',
-    top: 28,
-    left: 118,
-    width: 78,
-    height: 38,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 246, 230, 0.72)',
+    left: 0,
+    right: 0,
+    top: -121,
+    bottom: -91,
   },
-  profileArtworkBubbleSmall: {
+  profileBackgroundGradient: {
     position: 'absolute',
-    top: 38,
-    left: 208,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 246, 230, 0.65)',
-  },
-  profileArtworkNotebook: {
-    position: 'absolute',
-    left: 18,
-    bottom: 28,
-    width: 80,
-    height: 58,
-    borderRadius: 16,
-    backgroundColor: '#FFF7EC',
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    gap: 8,
-    transform: [{ rotate: '-8deg' }],
-  },
-  profileArtworkNotebookLine: {
-    width: '100%',
-    height: 2,
-    borderRadius: 999,
-    backgroundColor: '#E4D3C1',
-  },
-  profileArtworkNotebookLineShort: {
-    width: '68%',
-    height: 2,
-    borderRadius: 999,
-    backgroundColor: '#E4D3C1',
-  },
-  profileArtworkCopy: {
-    maxWidth: '58%',
-    gap: 6,
-  },
-  profileArtworkEyebrow: {
-    color: '#9A633D',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
-  },
-  profileArtworkTitle: {
-    color: '#2D1F17',
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
-  },
-  profileArtworkText: {
-    color: '#735D4E',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  profileArtworkMascot: {
-    position: 'absolute',
-    right: 18,
-    bottom: 20,
-    width: 132,
-    height: 132,
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
   },
   profileLoginCard: {
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    overflow: 'hidden',
+  },
+  profileLoginBg: {
+    width: '100%',
+    height: 88,
+    justifyContent: 'center',
+  },
+  profileLoginContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    shadowColor: '#D7B49C',
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    paddingHorizontal: 14,
+    gap: 10,
   },
-  profileLoginInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  profileLoginAvatar: {
-    width: 52,
+  profileLoginMascot: {
+    width: 56,
     height: 52,
-    borderRadius: 26,
   },
   profileLoginCopy: {
     flex: 1,
-    gap: 4,
   },
   profileLoginTitle: {
     color: '#2D1F17',
-    fontSize: 20,
-    lineHeight: 24,
+    fontSize: 18,
     fontWeight: '700',
-  },
-  profileLoginSubtitle: {
-    color: '#866B5A',
-    fontSize: 12,
-    lineHeight: 18,
   },
   profileLoginChevron: {
     width: 14,
     height: 14,
   },
-  profileSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+  profileLoginDecor: {
+    width: '100%',
+    aspectRatio: 336 / 53,
   },
-  profileSectionHeaderCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+  profileSectionHeaderWithBar: {
+    width: 72,
+    height: 25,
+    position: 'relative',
+    justifyContent: 'flex-start',
+  },
+  profileSectionTitleBar: {
+    position: 'absolute',
+    top: 10,
+    left: 0,
+    width: 72,
+    height: 15,
   },
   profileSectionTitle: {
     color: '#2D1F17',
     fontSize: 18,
     lineHeight: 24,
     fontWeight: '700',
+    zIndex: 1,
   },
-  profileSectionNote: {
-    color: '#B0836C',
-    fontSize: 12,
-    lineHeight: 16,
+  profileAnalysisCard: {
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+  },
+  profileAnalysisChartImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 18,
+  },
+  profileHistoryScroll: {
+    marginHorizontal: -16,
+  },
+  profileHistoryScrollContent: {
+    paddingHorizontal: 16,
+    gap: 10,
+  },
+  profileHistorySlide: {
+    width: 285,
+    height: 270,
+    borderRadius: 20,
   },
   profileQuickEntryBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'stretch',
+    alignItems: 'center',
     gap: 8,
-    borderRadius: 18,
-    backgroundColor: '#FFF7EF',
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    shadowColor: '#D8B18C',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
   },
   profileQuickEntryCard: {
     flex: 1,
-    minHeight: 84,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    gap: 6,
+    paddingVertical: 8,
   },
   profileQuickEntryIcon: {
-    width: 26,
-    height: 26,
+    width: 28,
+    height: 28,
   },
   profileQuickEntryLabel: {
     color: '#5B4336',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '500',
     textAlign: 'center',
-  },
-  profileAnalysisCard: {
-    borderRadius: 22,
-    backgroundColor: '#FFF8F4',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 8,
-  },
-  profileAnalysisTitleImage: {
-    width: 68,
-    height: 18,
-  },
-  profileAnalysisSubtitle: {
-    color: '#B0836C',
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  profileAnalysisChart: {
-    width: '100%',
-    height: 170,
-    borderRadius: 18,
-  },
-  profileHistoryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  profileHistoryColumnCard: {
-    flex: 1,
-    borderRadius: 20,
-    backgroundColor: '#FFF8F4',
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 12,
-    gap: 10,
-  },
-  profileHistoryColumnHero: {
-    width: '100%',
-    height: 76,
-    borderRadius: 14,
-  },
-  profileHistoryColumnTitle: {
-    color: '#5B4336',
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  profileHistoryList: {
-    gap: 10,
-  },
-  profileHistoryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  profileHistoryDateBadge: {
-    width: 42,
-    borderRadius: 12,
-    backgroundColor: '#FFF1E3',
-    paddingVertical: 6,
-    alignItems: 'center',
-    gap: 1,
-  },
-  profileHistoryDateMonth: {
-    color: '#D19A63',
-    fontSize: 9,
-    lineHeight: 12,
-    fontWeight: '600',
-  },
-  profileHistoryDateDay: {
-    color: '#7A5038',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
-  },
-  profileHistoryItemCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  profileHistoryItemTitle: {
-    color: '#4C3B31',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
-  },
-  profileHistoryItemMeta: {
-    color: '#B08A72',
-    fontSize: 10,
-    lineHeight: 14,
   },
   profileUtilityList: {
     borderRadius: 22,
@@ -4470,8 +4575,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   profileUtilityIcon: {
-    width: 28,
-    height: 28,
+    width: 22,
+    height: 22,
   },
   profileUtilityLabel: {
     color: '#4C3B31',
@@ -4481,12 +4586,6 @@ const styles = StyleSheet.create({
   profileUtilityChevron: {
     width: 14,
     height: 14,
-  },
-  profileBottomIllustration: {
-    width: '100%',
-    height: 244,
-    marginTop: 10,
-    alignSelf: 'center',
   },
   profileHero: {
     borderRadius: 28,
@@ -4575,81 +4674,73 @@ const styles = StyleSheet.create({
     left: 18,
     right: 18,
     bottom: 16,
-    borderRadius: 32,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.38)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderRadius: 55,
+    backgroundColor: '#FFC47B',
     paddingHorizontal: 18,
     paddingTop: 12,
-    paddingBottom: 10,
-    shadowColor: '#D6A98E',
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6,
+    paddingBottom: 12,
   },
   bottomTabsMainRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 10,
-    gap: 16,
+    paddingTop: 4,
+    gap: 12,
   },
   bottomTabsSideGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 18,
+    gap: 14,
   },
   bottomTabsIpButton: {
-    width: 68,
-    height: 68,
-    marginTop: -26,
-    borderRadius: 34,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#D6A98E',
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 7,
   },
   bottomTabsIpIcon: {
-    width: 42,
-    height: 42,
+    width: 39,
+    height: 39,
   },
   tabButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 52,
-    gap: 6,
-    paddingVertical: 6,
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+  },
+  tabIndicator: {
+    position: 'absolute',
+    top: 4,
+    left: 0,
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    zIndex: 0,
+  },
+  tabIndicatorLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 999,
+  },
+  tabButtonActive: {
+    backgroundColor: '#CDEAFA',
+  },
+  tabButtonActiveWarm: {
+    backgroundColor: '#FFE2CD',
   },
   tabIcon: {
     width: 24,
     height: 24,
   },
-  studyTabIcon: {
-    width: 24,
-    height: 24,
-  },
   tabLabel: {
-    color: '#B29080',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  studyTabLabel: {
     color: '#000000',
     fontSize: 10,
-    lineHeight: 14,
     fontWeight: '400',
-  },
-  tabLabelActive: {
-    color: '#F0A44C',
-  },
-  studyTabLabelActive: {
-    color: '#000000',
+    marginTop: 2,
   },
   firstTaskModalOverlay: {
     position: 'absolute',
@@ -4671,12 +4762,25 @@ const styles = StyleSheet.create({
   firstTaskModalSheet: {
     width: '100%',
     marginTop: 'auto',
+    position: 'relative',
+  },
+  firstTaskModalMascotFloat: {
+    position: 'absolute',
+    top: -69,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  firstTaskModalMascot: {
+    width: 88,
+    height: 88,
   },
   firstTaskModalCard: {
     width: '100%',
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    backgroundColor: '#FFF8F1',
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
     paddingHorizontal: 20,
     paddingTop: 14,
     paddingBottom: 36,
@@ -4685,6 +4789,15 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     shadowOffset: { width: 0, height: -6 },
     elevation: 12,
+  },
+  firstTaskModalCardBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
   },
   firstTaskModalHandle: {
     alignSelf: 'center',
@@ -4715,10 +4828,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  firstTaskModalMascot: {
-    width: 88,
-    height: 88,
   },
   firstTaskModalHeroCopy: {
     flex: 1,
@@ -4807,50 +4916,79 @@ const styles = StyleSheet.create({
     height: 17,
   },
   firstTaskModalCompletedChip: {
-    width: 56,
-    height: 26,
+    width: 70,
+    height: 25,
     borderRadius: 13,
-    backgroundColor: '#E0825A',
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  firstTaskModalCompletedChipBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
   },
   firstTaskModalCompletedChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: '#E0825A',
   },
   firstTaskModalTodoChip: {
     width: 80,
     height: 31,
   },
   firstTaskModalIncompleteChip: {
-    width: 56,
-    height: 26,
+    width: 70,
+    height: 25,
     borderRadius: 13,
-    backgroundColor: '#FFF3EC',
-    borderWidth: 1,
-    borderColor: '#F5C4A8',
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  firstTaskModalIncompleteChipBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
   },
   firstTaskModalIncompleteChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#E0825A',
+    color: '#FFFFFF',
   },
   firstTaskModalBottomCloseButton: {
+    position: 'relative',
     alignSelf: 'center',
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFF3E7',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
+    top: -80,
   },
   firstTaskModalCelebrate: {
     width: 156,
     height: 100,
-    alignSelf: 'flex-end',
+    alignSelf: 'flex-start',
     marginTop: 12,
+  },
+  firstTaskModalBtnMine: {
+    width: 50,
+    height: 50,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+    transform: [{ translateY: 55 }],
   },
   skipConfirmSheet: {
     flex: 1,
@@ -4860,32 +4998,31 @@ const styles = StyleSheet.create({
   },
   skipConfirmCard: {
     width: '100%',
-    backgroundColor: '#FEF8F3',
-    borderRadius: 24,
-    paddingHorizontal: 24,
-    paddingTop: 68,
-    paddingBottom: 24,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
     alignItems: 'center',
-    shadowColor: '#D6A98E',
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    shadowColor: 'transparent',
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 0,
     overflow: 'visible',
+  },
+  skipConfirmCardImage: {
+    width: '100%',
+    aspectRatio: 384 / 277,
   },
   skipConfirmCloseButton: {
     position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 28,
-    height: 28,
+    top: '4%',
+    right: '4%',
+    width: '10%',
+    height: '12%',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
-  },
-  skipConfirmCloseImage: {
-    width: 14,
-    height: 14,
   },
   skipConfirmTitle: {
     fontSize: 16,
@@ -4909,146 +5046,87 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   skipConfirmButtons: {
+    position: 'absolute',
+    bottom: '3%',
+    left: '6%',
+    right: '6%',
     flexDirection: 'row',
     gap: 14,
-    width: '100%',
-    paddingHorizontal: 8,
+    transform: [{ translateY: -43 }],
   },
   skipConfirmCancelButton: {
-    flex: 1,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1.5,
-    borderColor: '#D9C5B8',
+    flex: 0.65,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
+    transform: [{ translateX: 4 }],
   },
   skipConfirmCancelButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#A0897C',
+    color: 'transparent',
   },
   skipConfirmConfirmButton: {
     flex: 1,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#F5A08D',
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
+    transform: [{ translateX: -5 }],
   },
   skipConfirmConfirmButtonText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  planMoodConfirmModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  planMoodConfirmModalContent: {
-    width: 300,
-    backgroundColor: '#FAF7F2',
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-  },
-  planMoodConfirmModalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#4A3B32',
-    marginBottom: 20,
-  },
-  planMoodConfirmModalPreview: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
-  },
-  planMoodConfirmModalPreviewText: {
-    fontSize: 14,
-    color: '#6E5C50',
-    lineHeight: 20,
-  },
-  planMoodConfirmModalActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  planMoodConfirmModalCancelButton: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#E8E2D9',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  planMoodConfirmModalCancelText: {
-    fontSize: 16,
-    color: '#6E5C50',
-    fontWeight: '500',
-  },
-  planMoodConfirmModalConfirmButton: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FF7F50',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 10,
-  },
-  planMoodConfirmModalConfirmText: {
-    fontSize: 16,
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+    color: 'transparent',
   },
   planMoodEchoContainer: {
     alignItems: 'center',
     marginVertical: 16,
     paddingHorizontal: 20,
   },
-  planMoodEchoCard: {
-    width: 240,
-    height: 160,
-    backgroundColor: '#FAF7F2',
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
+  // 翻牌卡：Pressable 容器，决定卡片外框尺寸
+  planMoodEchoCardPressable: {
+    width: 320,
+    height: 188,
     position: 'relative',
-    shadowColor: '#D6A98E',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+  },
+  // 翻牌卡：单面（正面或背面），绝对定位重叠
+  planMoodEchoCardFace: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
   },
   planMoodEchoImage: {
-    width: 200,
-    height: 120,
+    width: '100%',
+    height: '100%',
   },
-  planMoodEchoIndicatorContainer: {
+  // 文案叠加区：背面图"标题下方、波浪线上方"的中间区域
+  // 原图 1432x848，标题在 y≈110，波浪线在 y≈340-380（高度 40-45%）
+  // 波浪线左端 x≈500（约 35% 卡片宽度），文案区左对齐到波浪线左端
+  planMoodEchoBackTextWrap: {
     position: 'absolute',
-    bottom: 8,
-    right: 12,
-    backgroundColor: 'rgba(0,0,0,0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    top: '20%',
+    left: '35%',
+    marginLeft: 15,
+    right: '8%',
+    bottom: '52%',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
-  planMoodEchoIndicatorText: {
-    fontSize: 10,
-    color: '#FFF',
-    fontWeight: 'bold',
-  },
-  planMoodEchoNote: {
-    fontSize: 15,
+  planMoodEchoBackText: {
+    fontSize: 9,
+    lineHeight: 13,
     color: '#4A3B32',
-    textAlign: 'center',
-    lineHeight: 22,
-    fontStyle: 'italic',
+    textAlign: 'left',
+    fontFamily: 'Akshar',
+    fontWeight: '500',
   },
 });

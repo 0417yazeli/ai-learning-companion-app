@@ -1,0 +1,197 @@
+142971	assets/login-register/icon2.png
+104395	assets/onboarding/bgc.png
+103655	assets/login-register/icon1.png
+100659	assets/login-register/icon3.png
+95345	assets/mood/profile3.png
+93699	assets/login-register/bgc.png
+60699	assets/persona-profile/profile1/Group 649.png
+50312	assets/persona-profile/profile2/Group 1987.png
+29582	assets/persona-profile/profile2/Group 1988.png
+29007	assets/onboarding/bottom.png
+28667	assets/persona-profile/profile2/Group 1989.png
+24898	assets/persona-profile/profile1/mindmap.png
+24311	assets/login-register/icon4.png
+23379	assets/persona-profile/profile1/info-collection.png
+23228	assets/login-register/icon6.png
+19929	assets/login-register/icon5.png
+13849	assets/onboarding/top.png
+10792	assets/mood/profile4.png
+10538	assets/mood/profile2.png
+10452	assets/mood/profile1.png
+8305	assets/primary-tabs/icon9.png
+7894	assets/primary-tabs/icon8.png
+7121	assets/primary-tabs/icon7.png
+5771	assets/first-task-popup/Rectangle 576.png
+5771	assets/first-task-popup/Rectangle 577.png
+5771	assets/first-task-popup/Rectangle 580.png
+5771	assets/first-task-popup/Rectangle 583.png
+5771	assets/first-task-popup/Rectangle 583（1）.png
+5771	assets/first-task-popup/Rectangle 583（2）.png
+5584	assets/persona-profile/profile1/label-method.png
+5584	assets/persona-profile/profile2/label-method.png
+5542	assets/primary-tabs/icon6.png
+5304	assets/persona-profile/profile1/Rectangle 161.png
+5304	assets/persona-profile/profile2/Rectangle 161.png
+5086	assets/primary-tabs/icon5.png
+5015	assets/persona-profile/profile1/image 2.png
+5015	assets/persona-profile/profile2/image 2.png
+4612	assets/mood/worry/烦恼像云朵，看着很大却终会飘散。深呼吸，我们一步步拆解它！.png
+3764	assets/mood/happy/保持这份快乐，让它像涟漪一样传递给更多人吧~.png
+3677	assets/mood/tired/辛苦的你像充电中的手机，需要暂停才能满格复活.png
+3564	assets/login-register/logo.png
+3422	assets/first-task-popup/书本 1.png
+3363	assets/login-register-figma/wechat_icon.svg
+3201	assets/mood/calm/没关系的，我在这里陪你慢慢等乌云过去。.png
+3182	assets/first-task-popup/Rectangle 544.png
+2813	assets/persona-profile/profile1/label-deep-understanding.png
+2813	assets/persona-profile/profile2/label-deep-understanding.png
+2534	assets/mood/cup2.png
+2521	assets/persona-profile/profile1/Mask group.png
+2502	assets/mood/cup3.png
+2475	assets/mood/cup4.png
+2466	assets/persona-profile/profile1/label-user-know.png
+2436	assets/mood/cup1.png
+1984	assets/mood/tree.png
+1976	assets/mood/tired/Group 1254.png
+1962	assets/mood/happy/Group 1254.png
+1944	assets/mood/worry/Group 1254.png
+1943	assets/mood/lamp4.png
+1931	assets/mood/lamp3.png
+1930	assets/mood/calm/Group 1254.png
+1922	assets/mood/lamp2.png
+1918	assets/primary-tabs/icon21.png
+1887	assets/mood/lamp1.png
+1857	assets/persona-profile/profile1/label-solutions.png
+1857	assets/persona-profile/profile2/label-solutions.png
+1711	assets/mood/bgc1.png
+1689	assets/mood/bgc2.png
+1634	assets/persona-profile/profile1/label-learning-mode.png
+1533	assets/persona-profile/profile1/Group 226.png
+1455	assets/onboarding/aim.png
+1454	assets/persona-profile/profile1/Frame（1）.png
+1454	assets/persona-profile/profile2/Frame.png
+1434	assets/mood/worry/Feeling Annoyance.png
+1425	assets/mood/bgc4.png
+1418	assets/first-task-popup/获得积分+30.png
+1418	assets/first-task-popup/获得积分+30（1）.png
+1398	assets/first-task-popup/获得积分+20.png
+1398	assets/first-task-popup/获得积分+20（1）.png
+1380	assets/primary-tabs/icon30.png
+1378	assets/mood/bgc3.png
+1346	assets/mood/line.png
+1343	assets/first-task-popup/获得积分+10.png
+1343	assets/first-task-popup/获得积分+10（1）.png
+1246	assets/mood/tired/Group 1659.png
+1239	assets/mood/laptop4.png
+1239	assets/persona-profile/profile1/Group 1986.png
+1239	assets/persona-profile/profile2/Group 1985.png
+1227	assets/mood/calm/Group 1659.png
+1222	assets/mood/laptop3.png
+1206	assets/first-task-popup/自习室在线10分钟.png
+1201	assets/first-task-popup/完成一次职业规划.png
+1180	assets/mood/laptop2.png
+1163	assets/first-task-skip/Union.png
+1161	assets/first-task-popup/完成一次考试冲刺.png
+1159	assets/first-task-popup/完成一次社区发帖.png
+1143	assets/mood/worry/Group 1659.png
+1138	assets/mood/laptop1.png
+1119	assets/mood/calm/Group 1658.png
+1119	assets/mood/happy/Group 1661.png
+1119	assets/mood/tired/Group 1660.png
+1116	assets/onboarding/study.png
+1114	assets/login-register/leaf.png
+1108	assets/first-task-popup/完成一次学习打卡.png
+1092	assets/mood/happy/Group 1659.png
+1089	assets/onboarding/smile.png
+1088	assets/mood/happy/Group 1658.png
+1084	assets/mood/happy/Group 1660.png
+1084	assets/mood/worry/Group 1658.png
+1071	assets/first-task-popup/查看人物画像.png
+1066	assets/mood/calm/Feeling Calm.png
+1054	assets/mood/happy/Feeling Happy.png
+1038	assets/mood/happy/iPhone X, 11 Pro / Black.png
+1038	assets/mood/tired/Group 1658.png
+1037	assets/mood/calm/iPhone X, 11 Pro / Black.png
+1037	assets/mood/tired/iPhone X, 11 Pro / Black.png
+1037	assets/mood/worry/iPhone X, 11 Pro / Black.png
+1036	assets/mood/calm/今日份心情.png
+1036	assets/mood/happy/今日份心情.png
+1036	assets/mood/tired/今日份心情.png
+1036	assets/mood/worry/今日份心情.png
+1024	assets/login-register-figma/qq_icon.svg
+1024	assets/persona-profile/profile1/Frame.png
+1007	assets/first-task-popup/BTN-我的.png
+1007	assets/first-task-skip/BTN-我的.png
+986	assets/mood/tired/Feeling tired.png
+967	assets/primary-tabs/icon19.png
+932	assets/primary-tabs/icon38.png
+860	assets/primary-tabs/icon26.png
+859	assets/persona-profile/profile1/label-pain-point.png
+802	assets/primary-tabs/icon54.png
+790	assets/primary-tabs/icon33.png
+789	assets/onboarding/icon2.png
+782	assets/primary-tabs/icon25.png
+776	assets/mood/tired/疲惫.png
+761	assets/login-register-figma/back_icon.svg
+753	assets/primary-tabs/icon35.png
+729	assets/mood/worry/烦恼.png
+658	assets/onboarding/icon6.png
+656	assets/primary-tabs/icon37.png
+640	assets/primary-tabs/icon29.png
+628	assets/mood/calm/平静.png
+622	assets/primary-tabs/icon43.png
+617	assets/mood/emoji4.png
+603	assets/primary-tabs/icon24.png
+594	assets/primary-tabs/icon48.png
+586	assets/primary-tabs/icon40.png
+570	assets/mood/emoji3.png
+565	assets/primary-tabs/icon32.png
+561	assets/first-task-popup/Rectangle 582.png
+559	assets/primary-tabs/icon34.png
+557	assets/first-task-popup/Rectangle 582（1）.png
+557	assets/first-task-popup/Rectangle 582（2）.png
+557	assets/first-task-popup/Rectangle 582（3）.png
+557	assets/first-task-popup/Rectangle 582（4）.png
+557	assets/first-task-popup/Rectangle 584.png
+557	assets/first-task-popup/去完成（1）.png
+557	assets/first-task-popup/去完成（2）.png
+557	assets/first-task-popup/去完成（3）.png
+557	assets/first-task-popup/去完成（4）.png
+550	assets/onboarding/icon4.png
+530	assets/mood/happy/开心.png
+528	assets/onboarding/icon3.png
+516	assets/mood/emoji2.png
+515	assets/primary-tabs/icon28.png
+513	assets/persona-profile/profile1/Rectangle 394.png
+513	assets/persona-profile/profile1/Rectangle 399.png
+513	assets/persona-profile/profile2/Rectangle 394.png
+503	assets/mood/emoji1.png
+487	assets/primary-tabs/icon27.png
+479	assets/onboarding/icon1.png
+471	assets/primary-tabs/icon31.png
+451	assets/primary-tabs/icon41.png
+438	assets/primary-tabs/icon50.png
+428	assets/onboarding/icon5.png
+415	assets/persona-profile/profile1/Rectangle 400.png
+415	assets/persona-profile/profile2/Rectangle 400.png
+414	assets/primary-tabs/icon49.png
+328	assets/primary-tabs/icon18.png
+325	assets/primary-tabs/icon36.png
+279	assets/first-task-popup/Rectangle 587.png
+279	assets/first-task-popup/Rectangle 588.png
+279	assets/first-task-popup/Rectangle 589.png
+279	assets/first-task-popup/Rectangle 590.png
+279	assets/first-task-popup/Rectangle 591.png
+279	assets/first-task-popup/Rectangle 592.png
+259	assets/primary-tabs/icon51.png
+214	assets/primary-tabs/icon39.png
+184	assets/first-task-popup/Rectangle 2.png
+184	assets/first-task-popup/Rectangle 586.png
+184	assets/first-task-skip/Rectangle 2.png
+184	assets/first-task-skip/Rectangle 586.png
+184	assets/mood/calm/Rectangle 2.png
+184	assets/mood/happy/Rectangle 2.png
+184	assets/mood/tired/Rectangle 2.png
+184	assets/mood/worry/Rectangle 2.png
+184	assets/persona-profile/profile1/Rectangle 2.png
+184	assets/persona-profile/profile2/Rectangle 2.png
